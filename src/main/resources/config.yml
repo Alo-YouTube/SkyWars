@@ -1,0 +1,48 @@
+# ########################################################
+#  SkyWars configuration
+#  Language is configured in messages.yml ("locale: de" or "en")
+# ########################################################
+
+settings:
+  # Seconds the countdown runs before a game starts (only while enough players are online)
+  waiting-countdown: 30
+  # Default minimum players when an arena was not configured explicitly
+  min-players-solo: 2
+  min-players-duo: 4
+  # Default maximum teams per arena
+  max-teams: 12
+  # Delay in seconds between game end and sending players back to the lobby
+  end-delay-seconds: 8
+  # Allow players to break blocks while a game is running
+  allow-block-break: true
+  # Allow players to place blocks while a game is running
+  allow-block-place: true
+  # Enable kit selection
+  allow-kits: true
+  # Enable the voting menu (time, weather, loot)
+  allow-voting: true
+  # Automatically join the best available arena when a player joins the server
+  auto-join: false
+  # Players below this Y coordinate die / are sent back
+  void-y: -10
+  # Show the per-player scoreboard
+  scoreboard: true
+  # Open the kit menu automatically when a player joins an arena
+  kit-menu-on-join: false
+  # Keep the arena world's time/weather in sync with the votes
+  apply-votes: true
+
+lobby:
+  # Format: world,x,y,z,yaw,pitch  (use /skywars setlobby)
+  location: ""
+
+proxy:
+  # auto = detect Velocity/Bungee forwarding from paper-global.yml / spigot.yml
+  # on   = always use proxy plugin messaging
+  # off  = never use a proxy; use the local lobby location instead
+  mode: auto
+  # Server name from velocity.toml / bungeecord config.yml
+  # Requires "bungee-plugin-message-channel: true" in velocity.toml
+  lobby-server: "lobby"
+  # Send players back to the lobby server when a game ends
+  send-to-lobby-on-game-end: true

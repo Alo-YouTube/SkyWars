@@ -1,0 +1,39 @@
+name: SkyWars
+version: '${project.version}'
+main: de.felix.skywars.SkyWarsPlugin
+api-version: '1.21'
+authors: [Felix]
+description: SkyWars minigame plugin with solo, duo, kits, voting, setup GUI and Velocity support
+website: https://example.com
+
+commands:
+  skywars:
+    description: SkyWars main command
+    aliases: [sw]
+    usage: /skywars help
+  stats:
+    description: Show SkyWars statistics
+    usage: /stats [player]
+    aliases: [swstats]
+  kit:
+    description: Open the kit selection
+    usage: /kit
+    aliases: [swkit]
+  vote:
+    description: Open the voting menu
+    usage: /vote
+    aliases: [swvote]
+
+permissions:
+  skywars.use:
+    description: Allows joining and playing SkyWars
+    default: true
+  skywars.setup:
+    description: Allows setting up arenas
+    default: op
+  skywars.admin:
+    description: Full admin access (reload, delete, force start)
+    default: op
+    children:
+      skywars.setup: true
+      skywars.use: true

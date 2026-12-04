@@ -1,0 +1,234 @@
+# ########################################################
+#  Kit configuration
+#
+#  Jedes Kit hat:
+#    name-de / name-en   Anzeigename
+#    icon                Item im Kit-Menü
+#    lore-de / lore-en   Beschreibung
+#    items               Inventar-Items
+#    armor               optionale Rüstung
+#
+#  Item-Format:
+#    - material: minecraft:iron_sword
+#      amount: 1
+#      name: "&cKlinge"              (optional)
+#      lore:                          (optional)
+#        - "&7Scharf."
+#      enchantments:                  (optional)
+#        sharpness: 1
+#        unbreaking: 2
+#      unbreakable: false             (optional)
+#      glow: false                    (optional)
+#
+#  Rüstung:
+#    armor:
+#      helmet: ""
+#      chestplate:
+#        material: minecraft:iron_chestplate
+#      leggings: ""
+#      boots: ""
+# ########################################################
+
+default-kit: starter
+
+kits:
+  starter:
+    name-de: "Starter"
+    name-en: "Starter"
+    icon: minecraft:stone_sword
+    lore-de:
+      - "&7Ein einfaches Starterset."
+      - "&7Perfekt für den Anfang."
+    lore-en:
+      - "&7A simple starter kit."
+      - "&7Perfect for the beginning."
+    items:
+      - material: minecraft:stone_sword
+        amount: 1
+      - material: minecraft:oak_planks
+        amount: 16
+      - material: minecraft:cooked_beef
+        amount: 8
+    armor:
+      helmet: ""
+      chestplate: ""
+      leggings: ""
+      boots: ""
+
+  knight:
+    name-de: "Ritter"
+    name-en: "Knight"
+    icon: minecraft:iron_sword
+    lore-de:
+      - "&7Ein scharfes Eisenschwert"
+      - "&7und eine eiserne Brustplatte."
+    lore-en:
+      - "&7A sharp iron sword"
+      - "&7and an iron chestplate."
+    items:
+      - material: minecraft:iron_sword
+        amount: 1
+        enchantments:
+          sharpness: 1
+      - material: minecraft:cooked_beef
+        amount: 6
+    armor:
+      helmet: ""
+      chestplate:
+        material: minecraft:iron_chestplate
+      leggings: ""
+      boots: ""
+
+  archer:
+    name-de: "Bogenschütze"
+    name-en: "Archer"
+    icon: minecraft:bow
+    lore-de:
+      - "&7Ein starker Bogen mit"
+      - "&7vielen Pfeilen."
+    lore-en:
+      - "&7A powerful bow with"
+      - "&7plenty of arrows."
+    items:
+      - material: minecraft:bow
+        amount: 1
+        enchantments:
+          power: 1
+      - material: minecraft:arrow
+        amount: 24
+      - material: minecraft:stone_sword
+        amount: 1
+    armor:
+      helmet: ""
+      chestplate:
+        material: minecraft:leather_chestplate
+      leggings: ""
+      boots: ""
+
+  tank:
+    name-de: "Panzer"
+    name-en: "Tank"
+    icon: minecraft:iron_chestplate
+    lore-de:
+      - "&7Viel Rüstung, wenig Tempo."
+      - "&7Du hältst einiges aus."
+    lore-en:
+      - "&7Lots of armor, less speed."
+      - "&7You can take a beating."
+    items:
+      - material: minecraft:stone_sword
+        amount: 1
+      - material: minecraft:golden_apple
+        amount: 1
+    armor:
+      helmet:
+        material: minecraft:iron_helmet
+      chestplate:
+        material: minecraft:iron_chestplate
+      leggings:
+        material: minecraft:iron_leggings
+      boots:
+        material: minecraft:iron_boots
+
+  pyro:
+    name-de: "Pyromane"
+    name-en: "Pyro"
+    icon: minecraft:flint_and_steel
+    lore-de:
+      - "&7Feuer und Lava sind deine Freunde."
+      - "&7Vorsicht vor dem eigenen Brand!"
+    lore-en:
+      - "&7Fire and lava are your friends."
+      - "&7Watch out for your own flames!"
+    items:
+      - material: minecraft:flint_and_steel
+        amount: 1
+      - material: minecraft:lava_bucket
+        amount: 2
+      - material: minecraft:stone_sword
+        amount: 1
+      - material: minecraft:cooked_beef
+        amount: 6
+    armor:
+      helmet: ""
+      chestplate:
+        material: minecraft:chainmail_chestplate
+      leggings: ""
+      boots: ""
+
+  ender:
+    name-de: "Ender"
+    name-en: "Ender"
+    icon: minecraft:ender_pearl
+    lore-de:
+      - "&7Enderperlen für schnelle"
+      - "&7Positionswechsel."
+    lore-en:
+      - "&7Ender pearls for quick"
+      - "&7position changes."
+    items:
+      - material: minecraft:ender_pearl
+        amount: 4
+      - material: minecraft:stone_sword
+        amount: 1
+      - material: minecraft:oak_planks
+        amount: 16
+    armor:
+      helmet: ""
+      chestplate:
+        material: minecraft:leather_chestplate
+      leggings: ""
+      boots: ""
+
+  healer:
+    name-de: "Heiler"
+    name-en: "Healer"
+    icon: minecraft:golden_apple
+    lore-de:
+      - "&7Goldene Äpfel, um länger"
+      - "&7im Kampf zu überleben."
+    lore-en:
+      - "&7Golden apples to survive"
+      - "&7longer in combat."
+    items:
+      - material: minecraft:golden_apple
+        amount: 4
+      - material: minecraft:enchanted_golden_apple
+        amount: 1
+      - material: minecraft:stone_sword
+        amount: 1
+      - material: minecraft:cooked_beef
+        amount: 8
+    armor:
+      helmet: ""
+      chestplate:
+        material: minecraft:leather_chestplate
+      leggings: ""
+      boots: ""
+
+#  Eigenes Kit-Beispiel:
+#
+#  mage:
+#    name-de: "Magier"
+#    name-en: "Mage"
+#    icon: minecraft:blaze_rod
+#    lore-de:
+#      - "&7Feuerkraft und schnelle Angriffe."
+#    lore-en:
+#      - "&7Fire power and fast attacks."
+#    items:
+#      - material: minecraft:blaze_rod
+#        amount: 1
+#        name: "&6Feuerstab"
+#        enchantments:
+#          sharpness: 2
+#      - material: minecraft:fire_charge
+#        amount: 8
+#      - material: minecraft:cooked_beef
+#        amount: 6
+#    armor:
+#      helmet: ""
+#      chestplate:
+#        material: minecraft:leather_chestplate
+#      leggings: ""
+#      boots: ""
