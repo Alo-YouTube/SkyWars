@@ -3,7 +3,9 @@ package de.felix.skywars.game;
 import de.felix.skywars.SkyWarsPlugin;
 import de.felix.skywars.arena.Arena;
 import de.felix.skywars.arena.GameState;
+import de.felix.skywars.arena.ResetMode;
 import org.bukkit.Location;
+import org.bukkit.World;
 import org.bukkit.entity.Player;
 
 import java.util.ArrayList;
@@ -58,16 +60,25 @@ public class GameManager {
             plugin.getProxyService().sendConnect(player, arena.getServer());
             return JoinResult.SENT_TO_SERVER;
         }
-        if (plugin.getArenaWorldService().ensureWorld(arena) == null) {
-            return JoinResult.ARENA_NOT_READY;
-        }
-        if (!arena.isReady()) {
-            return JoinResult.ARENA_NOT_READY;
-        }
         String key = arena.getName().toLowerCase(Locale.ROOT);
         Game game = gamesByArena.get(key);
         if (game != null && (game.getState() == GameState.RUNNING || game.getState() == GameState.ENDING)) {
             return JoinResult.GAME_RUNNING;
+        }
+        World world;
+        if (game == null && arena.getEffectiveResetMode(plugin.getSettings()) == ResetMode.PRESET) {
+            world = plugin.getPresetService().prepareArena(arena);
+        } else {
+            world = plugin.getArenaWorldService().ensureWorld(arena);
+        }
+        if (world == null) {
+            return JoinResult.ARENA_NOT_READY;
+        }
+        if (!arena.isReady()) {
+            plugin.getArenaManager().resolveLocations(arena);
+        }
+        if (!arena.isReady()) {
+            return JoinResult.ARENA_NOT_READY;
         }
         if (game == null) {
             game = new Game(plugin, arena);
@@ -147,8 +158,9 @@ public class GameManager {
             return false;
         }
         for (Game game : gamesByArena.values()) {
-            if ((game.getState() != GameState.RUNNING && game.getState() != GameState.ENDING)
-                    || !game.getArena().isReset()) {
+            GameState state = game.getState();
+            if ((state != GameState.RUNNING && state != GameState.ENDING)
+                    || game.getArena().getEffectiveResetMode(plugin.getSettings()) != ResetMode.BLOCKS) {
                 continue;
             }
             String arenaWorld = game.getArena().getWorldName();
@@ -160,6 +172,16 @@ public class GameManager {
             }
             if (arenaWorld != null && worldName.equalsIgnoreCase(arenaWorld)) {
                 return true;
+            }
+            for (String candidate : game.getArena().getWorldNames()) {
+                if (worldName.equalsIgnoreCase(candidate)) {
+                    return true;
+                }
+            }
+            for (Player player : game.getOnlinePlayers()) {
+                if (player.getWorld().getName().equalsIgnoreCase(worldName)) {
+                    return true;
+                }
             }
         }
         return false;

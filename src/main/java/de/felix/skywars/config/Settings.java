@@ -1,6 +1,7 @@
 package de.felix.skywars.config;
 
 import de.felix.skywars.SkyWarsPlugin;
+import de.felix.skywars.arena.ResetMode;
 import de.felix.skywars.util.LocationUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -20,6 +21,8 @@ public class Settings {
     private int maxTeams;
     private int endDelaySeconds;
     private int voidY;
+    private int chestFillDelaySeconds;
+    private ResetMode resetMode;
     private boolean allowBlockBreak;
     private boolean allowBlockPlace;
     private boolean allowKits;
@@ -50,6 +53,9 @@ public class Settings {
         maxTeams = Math.max(1, config.getInt("settings.max-teams", 12));
         endDelaySeconds = Math.max(1, config.getInt("settings.end-delay-seconds", 8));
         voidY = config.getInt("settings.void-y", -10);
+        chestFillDelaySeconds = Math.max(0, config.getInt("settings.chest-fill-delay-seconds", 3));
+        ResetMode parsedResetMode = ResetMode.parse(config.getString("settings.reset-mode", "blocks"));
+        resetMode = parsedResetMode == null ? ResetMode.BLOCKS : parsedResetMode;
         allowBlockBreak = config.getBoolean("settings.allow-block-break", true);
         allowBlockPlace = config.getBoolean("settings.allow-block-place", true);
         allowKits = config.getBoolean("settings.allow-kits", true);
@@ -149,6 +155,14 @@ public class Settings {
 
     public int getVoidY() {
         return voidY;
+    }
+
+    public int getChestFillDelaySeconds() {
+        return chestFillDelaySeconds;
+    }
+
+    public ResetMode getResetMode() {
+        return resetMode;
     }
 
     public boolean isAllowBlockBreak() {

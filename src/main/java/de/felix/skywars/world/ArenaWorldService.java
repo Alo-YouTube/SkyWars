@@ -2,6 +2,7 @@ package de.felix.skywars.world;
 
 import de.felix.skywars.SkyWarsPlugin;
 import de.felix.skywars.arena.Arena;
+import de.felix.skywars.arena.ResetMode;
 import org.bukkit.Bukkit;
 import org.bukkit.World;
 import org.bukkit.WorldCreator;
@@ -61,6 +62,9 @@ public class ArenaWorldService {
 
     public void loadConfiguredWorlds() {
         for (Arena arena : plugin.getArenaManager().getArenas()) {
+            if (arena.getEffectiveResetMode(plugin.getSettings()) == ResetMode.PRESET) {
+                continue;
+            }
             String worldName = arena.getWorldName();
             if (worldName == null || worldName.isBlank() || Bukkit.getWorld(worldName) != null) {
                 continue;
@@ -74,6 +78,12 @@ public class ArenaWorldService {
 
     public boolean isManagedWorld(World world) {
         return world != null && isMarked(world.getWorldFolder());
+    }
+
+    public void markWorld(World world) {
+        if (world != null) {
+            mark(world);
+        }
     }
 
     private World createVoidWorld(String name) {

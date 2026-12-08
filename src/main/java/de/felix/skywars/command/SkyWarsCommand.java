@@ -4,6 +4,7 @@ import de.felix.skywars.SkyWarsPlugin;
 import de.felix.skywars.arena.Arena;
 import de.felix.skywars.arena.GameState;
 import de.felix.skywars.arena.GameType;
+import de.felix.skywars.arena.ResetMode;
 import de.felix.skywars.arena.TeamColor;
 import de.felix.skywars.game.Game;
 import de.felix.skywars.game.GameManager;
@@ -12,6 +13,7 @@ import de.felix.skywars.gui.JoinFeedback;
 import de.felix.skywars.gui.KitGUI;
 import de.felix.skywars.gui.SetupGUI;
 import de.felix.skywars.gui.VoteGUI;
+import de.felix.skywars.stats.StatsPrinter;
 import de.felix.skywars.util.LocationUtil;
 import de.felix.skywars.world.TestArenaBuilder;
 import org.bukkit.Bukkit;
@@ -33,10 +35,10 @@ import java.util.Locale;
 public class SkyWarsCommand implements CommandExecutor, TabCompleter {
 
     private static final List<String> SUBCOMMANDS = Arrays.asList(
-            "help", "join", "leave", "list", "gui", "kit", "vote", "stats", "hub",
-            "setup", "setupgui", "setwaiting", "setspectator", "addspawn", "addchest",
+            "help", "join", "leave", "list", "gui", "kit", "vote", "stats", "statsreset", "top", "topweek",
+            "weekly", "hub", "setup", "setupgui", "setwaiting", "setspectator", "addspawn", "addchest",
             "settype", "setmin", "setmax", "enable", "save", "delete", "start", "setlobby", "reload",
-            "testmap", "setvoid", "setserver", "setreset", "reset");
+            "testmap", "setvoid", "setserver", "setreset", "setresetmode", "savepreset", "reset");
 
     private final SkyWarsPlugin plugin;
 
@@ -60,6 +62,9 @@ public class SkyWarsCommand implements CommandExecutor, TabCompleter {
             case "kit" -> kit(sender);
             case "vote" -> vote(sender);
             case "stats" -> plugin.getStatsCommand().show(sender, args.length > 1 ? args[1] : null);
+            case "statsreset" -> statsReset(sender, args);
+            case "top" -> top(sender, args);
+            case "topweek", "week", "weekly" -> topWeek(sender, args);
             case "hub", "lobby" -> hub(sender);
             case "setup", "setupgui" -> setup(sender, args);
             case "setwaiting" -> setWaiting(sender, args);
@@ -78,6 +83,8 @@ public class SkyWarsCommand implements CommandExecutor, TabCompleter {
             case "setvoid" -> setVoid(sender, args);
             case "setserver" -> setServer(sender, args);
             case "setreset" -> setReset(sender, args);
+            case "setresetmode" -> setResetMode(sender, args);
+            case "savepreset" -> savePreset(sender, args);
             case "reset" -> reset(sender, args);
             case "reload" -> reload(sender);
             default -> plugin.getMessages().send(sender, "general.unknown-subcommand");
@@ -92,6 +99,8 @@ public class SkyWarsCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage(plugin.getMessages().raw("command.help-kit"));
         sender.sendMessage(plugin.getMessages().raw("command.help-vote"));
         sender.sendMessage(plugin.getMessages().raw("command.help-stats"));
+        sender.sendMessage(plugin.getMessages().raw("command.help-top"));
+        sender.sendMessage(plugin.getMessages().raw("command.help-topweek"));
         sender.sendMessage(plugin.getMessages().raw("command.help-list"));
         sender.sendMessage(plugin.getMessages().raw("command.help-gui"));
         if (sender.hasPermission("skywars.setup")) {
@@ -116,6 +125,66 @@ public class SkyWarsCommand implements CommandExecutor, TabCompleter {
             sender.sendMessage(plugin.getMessages().raw("command.help-admin19"));
             sender.sendMessage(plugin.getMessages().raw("command.help-admin20"));
             sender.sendMessage(plugin.getMessages().raw("command.help-admin21"));
+            sender.sendMessage(plugin.getMessages().raw("command.help-admin22"));
+            sender.sendMessage(plugin.getMessages().raw("command.help-admin23"));
+            sender.sendMessage(plugin.getMessages().raw("command.help-admin24"));
+        }
+    }
+
+    private void top(CommandSender sender, String[] args) {
+        int limit = 10;
+        if (args.length > 1) {
+            try {
+                limit = Math.max(1, Math.min(100, Integer.parseInt(args[1])));
+            } catch (NumberFormatException exception) {
+                plugin.getMessages().send(sender, "setup.invalid-number", args[1]);
+                return;
+            }
+        }
+        StatsPrinter.sendTop(plugin, sender, limit);
+    }
+
+    private void topWeek(CommandSender sender, String[] args) {
+        int limit = 10;
+        if (args.length > 1) {
+            try {
+                limit = Math.max(1, Math.min(100, Integer.parseInt(args[1])));
+            } catch (NumberFormatException exception) {
+                plugin.getMessages().send(sender, "setup.invalid-number", args[1]);
+                return;
+            }
+        }
+        StatsPrinter.sendTopWeek(plugin, sender, limit);
+    }
+
+    private void statsReset(CommandSender sender, String[] args) {
+        if (!sender.hasPermission("skywars.admin")) {
+            plugin.getMessages().send(sender, "general.no-permission");
+            return;
+        }
+        if (args.length < 2) {
+            plugin.getMessages().send(sender, "statsreset.usage");
+            return;
+        }
+        if (args[1].equalsIgnoreCase("all")) {
+            int count = plugin.getStatsManager().resetAll();
+            plugin.getMessages().send(sender, "statsreset.all-reset", count);
+            return;
+        }
+        Player online = Bukkit.getPlayerExact(args[1]);
+        boolean reset;
+        String name;
+        if (online != null) {
+            name = online.getName();
+            reset = plugin.getStatsManager().reset(online.getUniqueId());
+        } else {
+            name = args[1];
+            reset = plugin.getStatsManager().resetByName(args[1]);
+        }
+        if (reset) {
+            plugin.getMessages().send(sender, "statsreset.player-reset", name);
+        } else {
+            plugin.getMessages().send(sender, "statsreset.player-not-found", args[1]);
         }
     }
 
@@ -581,9 +650,61 @@ public class SkyWarsCommand implements CommandExecutor, TabCompleter {
             return;
         }
         boolean value = Boolean.parseBoolean(args[2]);
-        arena.setReset(value);
+        arena.setResetMode(value ? ResetMode.BLOCKS : ResetMode.OFF);
         plugin.getArenaManager().save(arena);
         plugin.getMessages().send(sender, "setup.reset-set", arena.getName(), value ? "on" : "off");
+    }
+
+    private void setResetMode(CommandSender sender, String[] args) {
+        if (!requireSetup(sender)) {
+            return;
+        }
+        if (args.length < 3) {
+            plugin.getMessages().send(sender, "general.usage");
+            return;
+        }
+        Arena arena = arenaOrError(sender, args[1]);
+        if (arena == null) {
+            return;
+        }
+        ResetMode mode;
+        if (args[2].equalsIgnoreCase("default")) {
+            mode = null;
+        } else {
+            mode = ResetMode.parse(args[2]);
+            if (mode == null) {
+                plugin.getMessages().send(sender, "setup.resetmode-invalid", args[2]);
+                return;
+            }
+        }
+        arena.setResetMode(mode);
+        plugin.getArenaManager().save(arena);
+        plugin.getMessages().send(sender, "setup.resetmode-set", arena.getName(),
+                mode == null ? "default" : mode.getConfigValue());
+    }
+
+    private void savePreset(CommandSender sender, String[] args) {
+        if (!requireSetup(sender)) {
+            return;
+        }
+        if (args.length < 2) {
+            plugin.getMessages().send(sender, "general.usage");
+            return;
+        }
+        Arena arena = arenaOrError(sender, args[1]);
+        if (arena == null) {
+            return;
+        }
+        Game game = plugin.getGameManager().getGame(arena);
+        if (game != null && (game.getState() == GameState.RUNNING || game.getState() == GameState.ENDING)) {
+            plugin.getMessages().send(sender, "setup.preset-save-running", arena.getName());
+            return;
+        }
+        if (plugin.getPresetService().savePreset(arena)) {
+            plugin.getMessages().send(sender, "setup.preset-saved", arena.getName());
+        } else {
+            plugin.getMessages().send(sender, "setup.preset-save-failed", arena.getName());
+        }
     }
 
     private void reset(CommandSender sender, String[] args) {
@@ -603,11 +724,39 @@ public class SkyWarsCommand implements CommandExecutor, TabCompleter {
             plugin.getMessages().send(sender, "setup.reset-running", arena.getName());
             return;
         }
+        if (arena.getEffectiveResetMode(plugin.getSettings()) == ResetMode.PRESET) {
+            if (!plugin.getPresetService().hasPreset(arena)) {
+                plugin.getMessages().send(sender, "setup.preset-missing", arena.getName());
+                return;
+            }
+            if (plugin.getPresetService().regenerate(arena) != null) {
+                plugin.getMessages().send(sender, "setup.reset-done", arena.getName());
+                teleportToArenaSpawn(sender, arena, true);
+            } else {
+                plugin.getMessages().send(sender, "general.arena-not-ready", arena.getName());
+            }
+            return;
+        }
         if (plugin.getArenaResetService().reset(arena)) {
             plugin.getMessages().send(sender, "setup.reset-done", arena.getName());
+            teleportToArenaSpawn(sender, arena, false);
         } else {
             plugin.getMessages().send(sender, "general.arena-not-ready", arena.getName());
         }
+    }
+
+    private void teleportToArenaSpawn(CommandSender sender, Arena arena, boolean force) {
+        if (!(sender instanceof Player player)) {
+            return;
+        }
+        Location waiting = arena.getWaitingSpawn();
+        if (waiting == null || waiting.getWorld() == null) {
+            return;
+        }
+        if (!force && !player.getWorld().equals(waiting.getWorld())) {
+            return;
+        }
+        player.teleport(waiting);
     }
 
     private void setVoid(CommandSender sender, String[] args) {
@@ -671,7 +820,7 @@ public class SkyWarsCommand implements CommandExecutor, TabCompleter {
             switch (sub) {
                 case "join", "setup", "setupgui", "setwaiting", "setspectator", "addspawn",
                         "addchest", "settype", "setmin", "setmax", "enable", "save", "delete", "start",
-                        "testmap", "setvoid", "setserver", "setreset", "reset" -> {
+                        "testmap", "setvoid", "setserver", "setreset", "setresetmode", "savepreset", "reset" -> {
                     for (Arena arena : plugin.getArenaManager().getArenas()) {
                         if (arena.getName().toLowerCase(Locale.ROOT).startsWith(prefix)) {
                             result.add(arena.getName());
@@ -679,6 +828,16 @@ public class SkyWarsCommand implements CommandExecutor, TabCompleter {
                     }
                 }
                 case "stats" -> {
+                    for (Player player : Bukkit.getOnlinePlayers()) {
+                        if (player.getName().toLowerCase(Locale.ROOT).startsWith(prefix)) {
+                            result.add(player.getName());
+                        }
+                    }
+                }
+                case "statsreset" -> {
+                    if ("all".startsWith(prefix)) {
+                        result.add("all");
+                    }
                     for (Player player : Bukkit.getOnlinePlayers()) {
                         if (player.getName().toLowerCase(Locale.ROOT).startsWith(prefix)) {
                             result.add(player.getName());
@@ -712,6 +871,12 @@ public class SkyWarsCommand implements CommandExecutor, TabCompleter {
                 }
             } else if (sub.equals("setreset")) {
                 for (String option : Arrays.asList("true", "false")) {
+                    if (option.startsWith(prefix)) {
+                        result.add(option);
+                    }
+                }
+            } else if (sub.equals("setresetmode")) {
+                for (String option : Arrays.asList("preset", "blocks", "off", "default")) {
                     if (option.startsWith(prefix)) {
                         result.add(option);
                     }

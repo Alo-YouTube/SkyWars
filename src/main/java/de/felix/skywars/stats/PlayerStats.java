@@ -12,6 +12,12 @@ public class PlayerStats {
     private int wins;
     private int losses;
     private int games;
+    private int weeklyKills;
+    private int weeklyDeaths;
+    private int weeklyWins;
+    private int weeklyLosses;
+    private int weeklyGames;
+    private String weekKey;
 
     public PlayerStats(UUID uuid, String name) {
         this.uuid = uuid;
@@ -73,7 +79,75 @@ public class PlayerStats {
     }
 
     public String getKdr() {
-        double value = deaths == 0 ? kills : (double) kills / (double) deaths;
-        return String.format(Locale.US, "%.2f", value);
+        return String.format(Locale.US, "%.2f", getKdrValue());
+    }
+
+    public double getKdrValue() {
+        return deaths == 0 ? kills : (double) kills / (double) deaths;
+    }
+
+    public int getWeeklyKills() {
+        return weeklyKills;
+    }
+
+    public void setWeeklyKills(int weeklyKills) {
+        this.weeklyKills = Math.max(0, weeklyKills);
+    }
+
+    public int getWeeklyDeaths() {
+        return weeklyDeaths;
+    }
+
+    public void setWeeklyDeaths(int weeklyDeaths) {
+        this.weeklyDeaths = Math.max(0, weeklyDeaths);
+    }
+
+    public int getWeeklyWins() {
+        return weeklyWins;
+    }
+
+    public void setWeeklyWins(int weeklyWins) {
+        this.weeklyWins = Math.max(0, weeklyWins);
+    }
+
+    public int getWeeklyLosses() {
+        return weeklyLosses;
+    }
+
+    public void setWeeklyLosses(int weeklyLosses) {
+        this.weeklyLosses = Math.max(0, weeklyLosses);
+    }
+
+    public int getWeeklyGames() {
+        return weeklyGames;
+    }
+
+    public void setWeeklyGames(int weeklyGames) {
+        this.weeklyGames = Math.max(0, weeklyGames);
+    }
+
+    public String getWeekKey() {
+        return weekKey;
+    }
+
+    public void setWeekKey(String weekKey) {
+        this.weekKey = weekKey;
+    }
+
+    public String getWeeklyKdr() {
+        return String.format(Locale.US, "%.2f", getWeeklyKdrValue());
+    }
+
+    public double getWeeklyKdrValue() {
+        return weeklyDeaths == 0 ? weeklyKills : (double) weeklyKills / (double) weeklyDeaths;
+    }
+
+    public void resetWeek(String weekKey) {
+        this.weekKey = weekKey;
+        this.weeklyKills = 0;
+        this.weeklyDeaths = 0;
+        this.weeklyWins = 0;
+        this.weeklyLosses = 0;
+        this.weeklyGames = 0;
     }
 }

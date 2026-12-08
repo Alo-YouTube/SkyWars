@@ -1,5 +1,6 @@
 package de.felix.skywars.game;
 
+import org.bukkit.Bukkit;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.data.BlockData;
@@ -32,7 +33,7 @@ public class BlockTracker {
         if (blocks.containsKey(key)) {
             return;
         }
-        blocks.put(key, new SavedBlock(world, block.getX(), block.getY(), block.getZ(), originalData));
+        blocks.put(key, new SavedBlock(world.getName(), block.getX(), block.getY(), block.getZ(), originalData));
     }
 
     public int size() {
@@ -46,8 +47,12 @@ public class BlockTracker {
     public int restore() {
         int restored = 0;
         for (SavedBlock saved : blocks.values()) {
+            World world = Bukkit.getWorld(saved.worldName());
+            if (world == null) {
+                continue;
+            }
             try {
-                saved.world().getBlockAt(saved.x(), saved.y(), saved.z()).setBlockData(saved.data(), false);
+                world.getBlockAt(saved.x(), saved.y(), saved.z()).setBlockData(saved.data(), false);
                 restored++;
             } catch (Exception ignored) {
             }
@@ -60,6 +65,6 @@ public class BlockTracker {
         blocks.clear();
     }
 
-    private record SavedBlock(World world, int x, int y, int z, BlockData data) {
+    private record SavedBlock(String worldName, int x, int y, int z, BlockData data) {
     }
 }

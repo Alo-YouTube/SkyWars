@@ -23,6 +23,16 @@ public class StatsCommand implements CommandExecutor {
     }
 
     public boolean show(CommandSender sender, String targetName) {
+        if (targetName != null && (targetName.equalsIgnoreCase("top")
+                || targetName.equalsIgnoreCase("list") || targetName.equalsIgnoreCase("liste"))) {
+            StatsPrinter.sendTop(plugin, sender, 10);
+            return true;
+        }
+        if (targetName != null && (targetName.equalsIgnoreCase("week") || targetName.equalsIgnoreCase("weekly")
+                || targetName.equalsIgnoreCase("topweek"))) {
+            StatsPrinter.sendTopWeek(plugin, sender, 10);
+            return true;
+        }
         PlayerStats stats;
         if (targetName == null) {
             if (!(sender instanceof Player player)) {

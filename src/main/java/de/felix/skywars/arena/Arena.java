@@ -6,8 +6,10 @@ import org.bukkit.Location;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public class Arena {
 
@@ -21,7 +23,7 @@ public class Arena {
     private int minPlayers;
     private int maxTeams;
     private int voidY;
-    private boolean reset;
+    private ResetMode resetMode;
     private String server;
     private final Map<TeamColor, List<Location>> teamSpawns;
     private final List<Location> chests;
@@ -34,7 +36,7 @@ public class Arena {
         this.setup = false;
         this.minPlayers = 0;
         this.maxTeams = 0;
-        this.reset = false;
+        this.resetMode = null;
         this.server = "";
         this.teamSpawns = new EnumMap<>(TeamColor.class);
         this.chests = new ArrayList<>();
@@ -116,12 +118,19 @@ public class Arena {
         this.voidY = voidY;
     }
 
-    public boolean isReset() {
-        return reset;
+    public ResetMode getResetMode() {
+        return resetMode;
     }
 
-    public void setReset(boolean reset) {
-        this.reset = reset;
+    public void setResetMode(ResetMode resetMode) {
+        this.resetMode = resetMode;
+    }
+
+    public ResetMode getEffectiveResetMode(Settings settings) {
+        if (resetMode != null) {
+            return resetMode;
+        }
+        return settings == null ? ResetMode.BLOCKS : settings.getResetMode();
     }
 
     public String getServer() {
@@ -207,6 +216,34 @@ public class Arena {
         return chests;
     }
 
+    public Set<String> getWorldNames() {
+        Set<String> names = new HashSet<>();
+        addWorldName(names, worldName);
+        addLocationWorld(names, waitingSpawn);
+        addLocationWorld(names, spectatorSpawn);
+        for (List<Location> spawns : teamSpawns.values()) {
+            for (Location spawn : spawns) {
+                addLocationWorld(names, spawn);
+            }
+        }
+        for (Location chest : chests) {
+            addLocationWorld(names, chest);
+        }
+        return names;
+    }
+
+    private static void addWorldName(Set<String> names, String worldName) {
+        if (worldName != null && !worldName.isBlank()) {
+            names.add(worldName);
+        }
+    }
+
+    private static void addLocationWorld(Set<String> names, Location location) {
+        if (location != null && location.getWorld() != null) {
+            addWorldName(names, location.getWorld().getName());
+        }
+    }
+
     public void addChest(Location location) {
         String key = LocationUtil.blockKey(location);
         for (Location existing : chests) {
@@ -219,6 +256,10 @@ public class Arena {
 
     public void clearChests() {
         chests.clear();
+    }
+
+    public void clearSpawns() {
+        teamSpawns.clear();
     }
 
     public boolean isReady() {

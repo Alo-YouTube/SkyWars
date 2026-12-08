@@ -7,6 +7,10 @@ import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 
 import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -28,8 +32,32 @@ public class Messages {
             plugin.saveResource("messages.yml", false);
         }
         config = YamlConfiguration.loadConfiguration(file);
+        applyDefaults(file);
         String configured = config.getString("locale", "de");
         locale = "en".equalsIgnoreCase(configured) ? "en" : "de";
+    }
+
+    private void applyDefaults(File file) {
+        try (InputStream stream = plugin.getResource("messages.yml")) {
+            if (stream == null) {
+                return;
+            }
+            YamlConfiguration defaults = YamlConfiguration.loadConfiguration(
+                    new InputStreamReader(stream, StandardCharsets.UTF_8));
+            boolean changed = false;
+            for (String key : defaults.getKeys(true)) {
+                if (defaults.isConfigurationSection(key) || config.contains(key)) {
+                    continue;
+                }
+                config.set(key, defaults.get(key));
+                changed = true;
+            }
+            if (changed) {
+                config.save(file);
+            }
+        } catch (IOException exception) {
+            plugin.getLogger().warning("Could not update messages.yml defaults: " + exception.getMessage());
+        }
     }
 
     public String getLocale() {

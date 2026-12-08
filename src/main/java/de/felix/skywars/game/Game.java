@@ -3,6 +3,7 @@ package de.felix.skywars.game;
 import de.felix.skywars.SkyWarsPlugin;
 import de.felix.skywars.arena.Arena;
 import de.felix.skywars.arena.GameState;
+import de.felix.skywars.arena.ResetMode;
 import de.felix.skywars.arena.TeamColor;
 import de.felix.skywars.config.Settings;
 import de.felix.skywars.gui.KitGUI;
@@ -41,6 +42,7 @@ public class Game {
 
     private GameState state = GameState.WAITING;
     private BukkitTask task;
+    private BukkitTask chestFillTask;
     private int countdown;
     private long startTime;
     private String lootTier = "normal";
@@ -365,7 +367,7 @@ public class Game {
             plugin.getKitManager().getKit(swp.getKitId()).apply(player);
         }
         initialAliveTeams = getAliveTeamCount();
-        fillChests();
+        scheduleChestFill();
         broadcast("game.started");
         updateScoreboards();
     }
@@ -446,6 +448,20 @@ public class Game {
         return best;
     }
 
+    private void scheduleChestFill() {
+        int delaySeconds = Math.max(0, plugin.getSettings().getChestFillDelaySeconds());
+        if (delaySeconds <= 0) {
+            fillChests();
+            return;
+        }
+        chestFillTask = Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            chestFillTask = null;
+            if (state == GameState.RUNNING) {
+                fillChests();
+            }
+        }, delaySeconds * 20L);
+    }
+
     private void fillChests() {
         int filled = 0;
         for (Location location : arena.getChests()) {
@@ -519,6 +535,7 @@ public class Game {
         }
         state = GameState.ENDING;
         cancelTask();
+        plugin.getArenaResetService().clearDroppedItems(arena);
 
         if (winner == null) {
             broadcast("game.no-winner");
@@ -553,8 +570,12 @@ public class Game {
     }
 
     public void resetMap() {
-        if (arena.isReset()) {
-            plugin.getArenaResetService().reset(arena);
+        ResetMode mode = arena.getEffectiveResetMode(plugin.getSettings());
+        switch (mode) {
+            case BLOCKS -> plugin.getArenaResetService().reset(arena);
+            case PRESET -> plugin.getPresetService().discard(arena);
+            case OFF -> plugin.getLogger().info("Reset skipped for arena '" + arena.getName()
+                    + "' (reset-mode=off).");
         }
     }
 
@@ -678,6 +699,10 @@ public class Game {
     }
 
     private void cancelTask() {
+        if (chestFillTask != null && !chestFillTask.isCancelled()) {
+            chestFillTask.cancel();
+        }
+        chestFillTask = null;
         if (task != null && !task.isCancelled()) {
             task.cancel();
         }

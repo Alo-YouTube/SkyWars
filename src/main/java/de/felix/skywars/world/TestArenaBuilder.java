@@ -3,6 +3,7 @@ package de.felix.skywars.world;
 import de.felix.skywars.SkyWarsPlugin;
 import de.felix.skywars.arena.Arena;
 import de.felix.skywars.arena.GameType;
+import de.felix.skywars.arena.ResetMode;
 import de.felix.skywars.arena.TeamColor;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -61,7 +62,7 @@ public final class TestArenaBuilder {
         arena.setMinPlayers(1);
         arena.setMaxTeams(4);
         arena.setVoidY(baseY - 25);
-        arena.setReset(true);
+        arena.setResetMode(ResetMode.BLOCKS);
         arena.setServer("");
         arena.setEnabled(true);
         arena.setSetup(true);
@@ -70,6 +71,7 @@ public final class TestArenaBuilder {
         WorldBorder border = world.getWorldBorder();
         border.setCenter(centerX, centerZ);
         border.setSize(400);
+        world.save();
 
         plugin.getArenaManager().save(arena);
         return waiting;

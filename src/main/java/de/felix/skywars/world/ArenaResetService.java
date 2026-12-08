@@ -2,6 +2,7 @@ package de.felix.skywars.world;
 
 import de.felix.skywars.SkyWarsPlugin;
 import de.felix.skywars.arena.Arena;
+import de.felix.skywars.arena.ResetMode;
 import de.felix.skywars.game.BlockTracker;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -26,11 +27,13 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public class ArenaResetService {
 
     private final SkyWarsPlugin plugin;
     private final Map<String, BlockTracker> trackers = new HashMap<>();
+    private boolean resetting;
 
     public ArenaResetService(SkyWarsPlugin plugin) {
         this.plugin = plugin;
@@ -44,37 +47,73 @@ public class ArenaResetService {
     }
 
     public void record(Block block, BlockData originalData) {
-        if (block == null || block.getWorld() == null || originalData == null) {
+        if (resetting || block == null || block.getWorld() == null || originalData == null) {
             return;
         }
         World world = block.getWorld();
         if (!plugin.getGameManager().isResetTrackingActive(world.getName())) {
             return;
         }
-        tracker(world.getName()).record(block, originalData);
+        BlockTracker tracker = tracker(world.getName());
+        boolean wasEmpty = tracker.isEmpty();
+        tracker.record(block, originalData);
+        if (wasEmpty && !tracker.isEmpty()) {
+            plugin.getLogger().info("Now tracking block changes in arena world '" + world.getName() + "'.");
+        }
     }
 
     public int getTrackedBlocks(Arena arena) {
-        World world = resolveWorld(arena);
-        if (world == null) {
-            return 0;
+        int total = 0;
+        for (String name : arena.getWorldNames()) {
+            BlockTracker tracker = trackers.get(name);
+            if (tracker != null) {
+                total += tracker.size();
+            }
         }
-        BlockTracker tracker = trackers.get(world.getName());
-        return tracker == null ? 0 : tracker.size();
+        return total;
     }
 
     public boolean reset(Arena arena) {
-        World world = resolveWorld(arena);
-        if (world == null) {
+        Set<String> worldNames = arena.getWorldNames();
+        World primary = resolveWorld(arena);
+        if (primary != null) {
+            worldNames.add(primary.getName());
+        }
+        if (worldNames.isEmpty()) {
             return false;
         }
-        BlockTracker tracker = trackers.remove(world.getName());
-        int blocks = tracker == null ? 0 : tracker.restore();
-        int chests = clearChests(arena, world);
-        int entities = clearEntities(arena, world);
-        resetEnvironment(world);
-        plugin.getLogger().info("Reset arena '" + arena.getName() + "': "
-                + blocks + " block(s), " + chests + " chest(s), " + entities + " entitie(s) removed.");
+        World world = primary;
+        if (world == null) {
+            for (String name : worldNames) {
+                world = Bukkit.getWorld(name);
+                if (world != null) {
+                    break;
+                }
+            }
+        }
+        int blocks = 0;
+        int chests = 0;
+        int entities = 0;
+        resetting = true;
+        try {
+            for (String name : worldNames) {
+                BlockTracker tracker = trackers.remove(name);
+                if (tracker != null) {
+                    blocks += tracker.restore();
+                }
+            }
+            if (world != null) {
+                chests = clearChests(arena, world);
+                entities = clearEntities(arena, world);
+                resetEnvironment(world);
+            }
+        } finally {
+            resetting = false;
+        }
+        plugin.getLogger().info("Reset arena '" + arena.getName() + "' (world='"
+                + (world == null ? "?" : world.getName())
+                + "', mode=" + arena.getEffectiveResetMode(plugin.getSettings()).name().toLowerCase()
+                + "'): " + blocks + " block(s), " + chests + " chest(s), " + entities + " entitie(s) removed.");
         return true;
     }
 
@@ -83,6 +122,25 @@ public class ArenaResetService {
             entry.getValue().restore();
         }
         trackers.clear();
+    }
+
+    public int clearDroppedItems(Arena arena) {
+        World world = Bukkit.getWorld(arena.getWorldName());
+        if (world == null) {
+            Location waiting = arena.getWaitingSpawn();
+            if (waiting != null) {
+                world = waiting.getWorld();
+            }
+        }
+        if (world == null) {
+            return 0;
+        }
+        int removed = 0;
+        for (Entity entity : world.getEntitiesByClass(Item.class)) {
+            entity.remove();
+            removed++;
+        }
+        return removed;
     }
 
     private BlockTracker tracker(String worldName) {

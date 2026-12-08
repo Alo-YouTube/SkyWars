@@ -25,6 +25,14 @@ settings:
   auto-join: false
   # Players below this Y coordinate die / are sent back
   void-y: -10
+  # How arena maps are reset after a round:
+  #   blocks = track changed blocks and restore them (classic)
+  #   preset = delete the arena world and rebuild it from plugins/SkyWars/presets/<arena>
+  #   off    = no automatic reset
+  # Can be overridden per arena with /sw setresetmode <arena> <preset|blocks|off|default>
+  reset-mode: blocks
+  # Seconds after the round starts before the chests are filled (0 = immediately)
+  chest-fill-delay-seconds: 3
   # Show the per-player scoreboard
   scoreboard: true
   # Open the kit menu automatically when a player joins an arena

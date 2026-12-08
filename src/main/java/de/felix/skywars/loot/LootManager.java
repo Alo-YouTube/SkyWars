@@ -196,7 +196,6 @@ public class LootManager {
             inventory.setItem(slot, stack);
             placed++;
         }
-        chest.update(true, false);
         return placed > 0;
     }
 

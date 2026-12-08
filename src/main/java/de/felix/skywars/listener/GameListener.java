@@ -285,7 +285,7 @@ public class GameListener implements Listener {
         if (game == null) {
             return;
         }
-        int threshold = game.getArena().getVoidY() > 0
+        int threshold = game.getArena().getVoidY() != 0
                 ? game.getArena().getVoidY()
                 : plugin.getSettings().getVoidY();
         if (location.getY() >= threshold) {

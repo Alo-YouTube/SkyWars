@@ -3,6 +3,7 @@ package de.felix.skywars.gui;
 import de.felix.skywars.SkyWarsPlugin;
 import de.felix.skywars.arena.Arena;
 import de.felix.skywars.arena.GameType;
+import de.felix.skywars.arena.ResetMode;
 import de.felix.skywars.arena.TeamColor;
 import de.felix.skywars.util.Chat;
 import de.felix.skywars.util.ItemBuilder;
@@ -96,7 +97,8 @@ public class SetupGUI extends AbstractGui {
                 .build());
 
         inventory.setItem(23, new ItemBuilder(Material.LEVER)
-                .name(plugin.getMessages().raw(arena.isReset() ? "gui.setup-reset-on" : "gui.setup-reset-off"))
+                .name(plugin.getMessages().raw("gui.setup-reset-mode",
+                        arena.getEffectiveResetMode(plugin.getSettings()).getConfigValue()))
                 .lore(plugin.getMessages().raw("gui.setup-reset-lore"))
                 .build());
 
@@ -120,7 +122,7 @@ public class SetupGUI extends AbstractGui {
         summary.add("&7Chests: &f" + arena.getChests().size());
         summary.add("&7Min: &f" + arena.getEffectiveMinPlayers(plugin.getSettings()));
         summary.add("&7Max Teams: &f" + arena.getEffectiveMaxTeams(plugin.getSettings()));
-        summary.add("&7Auto-Reset: &f" + (arena.isReset() ? "an" : "aus"));
+        summary.add("&7Auto-Reset: &f" + arena.getEffectiveResetMode(plugin.getSettings()).getConfigValue());
         if (arena.hasServer()) {
             summary.add("&7Server: &f" + arena.getServer());
         }
@@ -141,6 +143,17 @@ public class SetupGUI extends AbstractGui {
 
     private void refresh() {
         build();
+    }
+
+    private ResetMode nextResetMode(ResetMode current) {
+        if (current == null) {
+            return ResetMode.PRESET;
+        }
+        return switch (current) {
+            case PRESET -> ResetMode.BLOCKS;
+            case BLOCKS -> ResetMode.OFF;
+            case OFF -> null;
+        };
     }
 
     private void persist() {
@@ -215,7 +228,7 @@ public class SetupGUI extends AbstractGui {
                 plugin.getMessages().send(player, "setup.saved", arena.getName());
             }
             case 23 -> {
-                arena.setReset(!arena.isReset());
+                arena.setResetMode(nextResetMode(arena.getResetMode()));
                 persist();
                 refresh();
             }

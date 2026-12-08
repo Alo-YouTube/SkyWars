@@ -1,5 +1,6 @@
 package de.felix.skywars;
 
+import de.felix.skywars.arena.Arena;
 import de.felix.skywars.arena.ArenaManager;
 import de.felix.skywars.command.SkyWarsCommand;
 import de.felix.skywars.command.StatsCommand;
@@ -16,11 +17,14 @@ import de.felix.skywars.scoreboard.ScoreboardManager;
 import de.felix.skywars.stats.StatsManager;
 import de.felix.skywars.world.ArenaResetService;
 import de.felix.skywars.world.ArenaWorldService;
+import de.felix.skywars.world.PresetService;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.command.TabCompleter;
 import org.bukkit.plugin.java.JavaPlugin;
+
+import java.util.Locale;
 
 public final class SkyWarsPlugin extends JavaPlugin {
 
@@ -30,6 +34,7 @@ public final class SkyWarsPlugin extends JavaPlugin {
     private Messages messages;
     private ArenaManager arenaManager;
     private ArenaWorldService arenaWorldService;
+    private PresetService presetService;
     private GameManager gameManager;
     private KitManager kitManager;
     private LootManager lootManager;
@@ -50,8 +55,10 @@ public final class SkyWarsPlugin extends JavaPlugin {
         settings = new Settings(this);
         arenaManager = new ArenaManager(this);
         arenaWorldService = new ArenaWorldService(this);
-        arenaWorldService.loadConfiguredWorlds();
         arenaManager.load();
+        arenaWorldService.loadConfiguredWorlds();
+        resolveArenaLocations();
+        presetService = new PresetService(this);
         kitManager = new KitManager(this);
         lootManager = new LootManager(this);
         statsManager = new StatsManager(this);
@@ -77,6 +84,11 @@ public final class SkyWarsPlugin extends JavaPlugin {
         getLogger().info("SkyWars enabled in " + messages.getLocale() + " mode with "
                 + arenaManager.getArenas().size() + " arena(s). Proxy: "
                 + (settings.isProxyEnabled() ? "on" : "off") + " (" + settings.getProxyMode() + ")");
+        for (Arena arena : arenaManager.getArenas()) {
+            getLogger().info("Arena '" + arena.getName() + "' world='" + arena.getWorldName()
+                    + "' reset-mode=" + arena.getEffectiveResetMode(settings).name().toLowerCase(Locale.ROOT)
+                    + " preset=" + presetService.hasPreset(arena));
+        }
     }
 
     @Override
@@ -115,7 +127,13 @@ public final class SkyWarsPlugin extends JavaPlugin {
         lootManager.reload();
         arenaManager.load();
         arenaWorldService.loadConfiguredWorlds();
-        arenaManager.load();
+        resolveArenaLocations();
+    }
+
+    private void resolveArenaLocations() {
+        for (Arena arena : arenaManager.getArenas()) {
+            arenaManager.resolveLocations(arena);
+        }
     }
 
     private void registerCommand(String name, CommandExecutor executor, TabCompleter completer) {
@@ -158,6 +176,10 @@ public final class SkyWarsPlugin extends JavaPlugin {
 
     public ArenaWorldService getArenaWorldService() {
         return arenaWorldService;
+    }
+
+    public PresetService getPresetService() {
+        return presetService;
     }
 
     public ArenaResetService getArenaResetService() {

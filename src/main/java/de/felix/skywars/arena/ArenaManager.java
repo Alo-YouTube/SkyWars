@@ -2,6 +2,7 @@ package de.felix.skywars.arena;
 
 import de.felix.skywars.SkyWarsPlugin;
 import de.felix.skywars.util.LocationUtil;
+import org.bukkit.Location;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 
@@ -49,34 +50,74 @@ public class ArenaManager {
             arena.setMinPlayers(section.getInt("min-players", 0));
             arena.setMaxTeams(section.getInt("max-teams", 0));
             arena.setVoidY(section.getInt("void-y", 0));
-            arena.setReset(section.getBoolean("reset", false));
+            arena.setResetMode(readResetMode(section));
             arena.setServer(section.getString("server", ""));
-            arena.setWaitingSpawn(LocationUtil.deserialize(section.getString("waiting", "")));
-            arena.setSpectatorSpawn(LocationUtil.deserialize(section.getString("spectator", "")));
-
-            ConfigurationSection spawns = section.getConfigurationSection("team-spawns");
-            if (spawns != null) {
-                for (String teamKey : spawns.getKeys(false)) {
-                    TeamColor team = TeamColor.parse(teamKey);
-                    if (team == null) {
-                        continue;
-                    }
-                    for (String raw : spawns.getStringList(teamKey)) {
-                        org.bukkit.Location location = LocationUtil.deserialize(raw);
-                        if (location != null) {
-                            arena.addSpawn(team, location);
-                        }
-                    }
-                }
-            }
-            for (String raw : section.getStringList("chests")) {
-                org.bukkit.Location location = LocationUtil.deserialize(raw);
-                if (location != null) {
-                    arena.addChest(location);
-                }
-            }
+            applyLocations(arena, section);
             arenas.put(key.toLowerCase(Locale.ROOT), arena);
         }
+    }
+
+    /**
+     * Re-reads the stored spawn/chest locations for an arena. This is needed after
+     * its world has been loaded (or recreated), because locations can only be
+     * deserialized once the referenced world exists.
+     */
+    public void resolveLocations(Arena arena) {
+        if (arena == null || !file.exists()) {
+            return;
+        }
+        YamlConfiguration config = YamlConfiguration.loadConfiguration(file);
+        ConfigurationSection section = config.getConfigurationSection("arenas." + arena.getName());
+        if (section == null) {
+            return;
+        }
+        applyLocations(arena, section);
+    }
+
+    private void applyLocations(Arena arena, ConfigurationSection section) {
+        arena.clearSpawns();
+        arena.clearChests();
+        arena.setWaitingSpawn(LocationUtil.deserialize(section.getString("waiting", "")));
+        arena.setSpectatorSpawn(LocationUtil.deserialize(section.getString("spectator", "")));
+
+        ConfigurationSection spawns = section.getConfigurationSection("team-spawns");
+        if (spawns != null) {
+            for (String teamKey : spawns.getKeys(false)) {
+                TeamColor team = TeamColor.parse(teamKey);
+                if (team == null) {
+                    continue;
+                }
+                for (String raw : spawns.getStringList(teamKey)) {
+                    Location location = LocationUtil.deserialize(raw);
+                    if (location != null) {
+                        arena.addSpawn(team, location);
+                    }
+                }
+            }
+        }
+        for (String raw : section.getStringList("chests")) {
+            Location location = LocationUtil.deserialize(raw);
+            if (location != null) {
+                arena.addChest(location);
+            }
+        }
+    }
+
+    private ResetMode readResetMode(ConfigurationSection section) {
+        if (section.contains("reset-mode")) {
+            String raw = section.getString("reset-mode", "default");
+            if (raw == null || raw.isBlank() || raw.equalsIgnoreCase("default")) {
+                return null;
+            }
+            return ResetMode.parse(raw);
+        }
+        if (section.contains("reset")) {
+            // Legacy boolean: "true" means classic block reset. "false" was the old
+            // default even for arenas that were never configured, so it must not
+            // force OFF - inherit the global default instead.
+            return section.getBoolean("reset", false) ? ResetMode.BLOCKS : null;
+        }
+        return null;
     }
 
     public void saveAll() {
@@ -110,7 +151,8 @@ public class ArenaManager {
         config.set(base + "min-players", arena.getMinPlayers());
         config.set(base + "max-teams", arena.getMaxTeams());
         config.set(base + "void-y", arena.getVoidY());
-        config.set(base + "reset", arena.isReset());
+        config.set(base + "reset-mode", arena.getResetMode() == null ? "default" : arena.getResetMode().getConfigValue());
+        config.set(base + "reset", arena.getResetMode() == ResetMode.BLOCKS);
         config.set(base + "server", arena.getServer());
         config.set(base + "waiting", LocationUtil.serialize(arena.getWaitingSpawn()));
         config.set(base + "spectator", LocationUtil.serialize(arena.getSpectatorSpawn()));
