@@ -42,8 +42,9 @@ settings:
   # Keep the chest list in sync with the map automatically: when an arena is saved
   # and whenever a new round is opened, new chests are added and removed ones dropped
   # (also available on demand with /sw detectchests <arena>).
-  # Worlds created by the plugin are scanned completely, any other world only
-  # within 64 blocks around the arena's spawns.
+  # A world used by one arena alone is scanned completely. The server's main world
+  # and worlds shared by several arenas are only scanned within 64 blocks around
+  # the arena's spawns, so chests that do not belong to the arena stay untouched.
   auto-detect-chests: true
   # Default ranked mode for arenas that do not set it explicitly
   # (overridable per arena with /sw setranked <arena> <true|false|default>)

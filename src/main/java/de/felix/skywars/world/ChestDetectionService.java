@@ -32,9 +32,10 @@ import java.util.zip.InflaterInputStream;
  * the world's region files on an async thread and the NBT data is parsed for
  * chest block entities. Results are applied back on the main thread.
  * <p>
- * Worlds created by the plugin are scanned completely. In any other world only
- * the area around the arena's spawns is scanned, because every detected chest is
- * emptied and refilled with loot when a round starts.
+ * A world that belongs to one arena alone is scanned completely. In the server's
+ * main world and in worlds shared by several arenas only the area around the
+ * arena's spawns is scanned, because every detected chest is emptied and
+ * refilled with loot when a round starts.
  */
 public class ChestDetectionService {
 
@@ -54,7 +55,7 @@ public class ChestDetectionService {
     private static final int TAG_LIST = 9;
     private static final int TAG_COMPOUND = 10;
 
-    /** Blocks scanned around the arena's spawns in worlds the plugin does not manage. */
+    /** Blocks scanned around the arena's spawns in a shared world. */
     private static final int SCAN_MARGIN = 64;
 
     /** Outcome of a detection run. */
@@ -97,7 +98,7 @@ public class ChestDetectionService {
         Bounds bounds = scanBounds(arena, world);
         if (bounds == null) {
             plugin.getLogger().info("Skipped chest detection for arena '" + arena.getName() + "': world '"
-                    + world.getName() + "' is not a dedicated arena world and the arena has no spawn yet.");
+                    + world.getName() + "' is shared (main world or another arena) and the arena has no spawn yet.");
             callback.accept(new Result(0, 0));
             return;
         }
@@ -141,7 +142,7 @@ public class ChestDetectionService {
      * not belong to the arena would be filled with loot.
      */
     private Bounds scanBounds(Arena arena, World world) {
-        if (plugin.getArenaWorldService().isManagedWorld(world)) {
+        if (plugin.getArenaWorldService().isManagedWorld(world) || !isSharedWorld(arena, world)) {
             return new Bounds(Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE);
         }
         List<Location> points = new ArrayList<>();
@@ -163,6 +164,19 @@ public class ChestDetectionService {
             maxZ = Math.max(maxZ, point.getBlockZ());
         }
         return new Bounds(minX - SCAN_MARGIN, minZ - SCAN_MARGIN, maxX + SCAN_MARGIN, maxZ + SCAN_MARGIN);
+    }
+
+    /** Whether the world also holds something else: it is the server's main world or another arena uses it. */
+    private boolean isSharedWorld(Arena arena, World world) {
+        if (world.equals(Bukkit.getWorlds().get(0))) {
+            return true;
+        }
+        for (Arena other : plugin.getArenaManager().getArenas()) {
+            if (other != arena && other.getWorldNames().stream().anyMatch(world.getName()::equalsIgnoreCase)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private World resolveWorld(Arena arena) {
