@@ -8,6 +8,7 @@ import de.felix.skywars.arena.TeamColor;
 import de.felix.skywars.config.Settings;
 import de.felix.skywars.gui.KitGUI;
 import de.felix.skywars.kit.Kit;
+import de.felix.skywars.stats.PlayerStats;
 import de.felix.skywars.util.ItemBuilder;
 import de.felix.skywars.util.TimeUtil;
 import org.bukkit.Bukkit;
@@ -22,6 +23,7 @@ import org.bukkit.potion.PotionEffect;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -39,6 +41,7 @@ public class Game {
     private final Map<UUID, String> timeVotes = new HashMap<>();
     private final Map<UUID, String> weatherVotes = new HashMap<>();
     private final Map<UUID, String> lootVotes = new HashMap<>();
+    private final List<UUID> eliminationOrder = new ArrayList<>();
 
     private GameState state = GameState.WAITING;
     private BukkitTask task;
@@ -266,6 +269,7 @@ public class Game {
         if (state == GameState.RUNNING && swp.isAlive()) {
             swp.setAlive(false);
             swp.setSpectator(true);
+            eliminationOrder.add(player.getUniqueId());
             plugin.getStatsManager().addDeath(player.getUniqueId(), player.getName());
             checkWin();
         }
@@ -344,6 +348,7 @@ public class Game {
         state = GameState.RUNNING;
         startTime = System.currentTimeMillis();
         countdown = 0;
+        eliminationOrder.clear();
         applyVotes();
 
         Map<TeamColor, Integer> indices = new HashMap<>();
@@ -483,6 +488,7 @@ public class Game {
         }
         swp.setAlive(false);
         swp.setSpectator(true);
+        eliminationOrder.add(victim.getUniqueId());
         plugin.getStatsManager().addDeath(victim.getUniqueId(), victim.getName());
 
         if (killer != null && !killer.getUniqueId().equals(victim.getUniqueId())) {
@@ -551,8 +557,74 @@ public class Game {
                 plugin.getStatsManager().addLoss(swp.getUuid(), swp.getName());
             }
         }
+        applyRankedElo(winner);
 
         Bukkit.getScheduler().runTaskLater(plugin, this::finish, Math.max(1, plugin.getSettings().getEndDelaySeconds()) * 20L);
+    }
+
+    private void applyRankedElo(TeamColor winner) {
+        if (players.size() < 2 || !arena.isEffectiveRanked(plugin.getSettings())) {
+            return;
+        }
+        Map<UUID, Integer> placements = computePlacements(winner);
+        int total = players.size();
+        int kFactor = plugin.getSettings().getEloKFactor();
+        Map<UUID, Integer> elos = new HashMap<>();
+        for (SWPlayer swp : players.values()) {
+            elos.put(swp.getUuid(), plugin.getStatsManager().getOrCreate(swp.getUuid(), swp.getName()).getElo());
+        }
+        for (SWPlayer swp : players.values()) {
+            int placement = placements.getOrDefault(swp.getUuid(), total);
+            double actual = total <= 1 ? 0.5 : (double) (total - placement) / (double) (total - 1);
+            int playerElo = elos.get(swp.getUuid());
+            int sum = 0;
+            int count = 0;
+            for (Map.Entry<UUID, Integer> entry : elos.entrySet()) {
+                if (entry.getKey().equals(swp.getUuid())) {
+                    continue;
+                }
+                sum += entry.getValue();
+                count++;
+            }
+            double average = count == 0 ? playerElo : (double) sum / count;
+            double expected = 1.0 / (1.0 + Math.pow(10.0, (average - playerElo) / 400.0));
+            int delta = (int) Math.round(kFactor * (actual - expected));
+            PlayerStats stats = plugin.getStatsManager().getOrCreate(swp.getUuid(), swp.getName());
+            int before = stats.getElo();
+            plugin.getStatsManager().addElo(swp.getUuid(), swp.getName(), delta);
+            Player online = Bukkit.getPlayer(swp.getUuid());
+            if (online != null) {
+                plugin.getMessages().send(online, "game.elo-change", before, stats.getElo(),
+                        (delta >= 0 ? "+" : "") + delta);
+            }
+        }
+    }
+
+    private Map<UUID, Integer> computePlacements(TeamColor winner) {
+        Map<UUID, Integer> placements = new HashMap<>();
+        int next = 1;
+        if (winner != null) {
+            for (SWPlayer swp : players.values()) {
+                if (swp.getTeam() == winner) {
+                    placements.put(swp.getUuid(), next);
+                }
+            }
+            next = placements.size() + 1;
+        }
+        List<UUID> ordered = new ArrayList<>(eliminationOrder);
+        Collections.reverse(ordered);
+        for (UUID id : ordered) {
+            if (!players.containsKey(id) || placements.containsKey(id)) {
+                continue;
+            }
+            placements.put(id, next++);
+        }
+        for (SWPlayer swp : players.values()) {
+            if (!placements.containsKey(swp.getUuid())) {
+                placements.put(swp.getUuid(), next++);
+            }
+        }
+        return placements;
     }
 
     private void finish() {

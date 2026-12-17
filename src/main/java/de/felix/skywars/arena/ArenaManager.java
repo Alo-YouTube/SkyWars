@@ -51,6 +51,7 @@ public class ArenaManager {
             arena.setMaxTeams(section.getInt("max-teams", 0));
             arena.setVoidY(section.getInt("void-y", 0));
             arena.setResetMode(readResetMode(section));
+            arena.setRanked(readRanked(section));
             arena.setServer(section.getString("server", ""));
             applyLocations(arena, section);
             arenas.put(key.toLowerCase(Locale.ROOT), arena);
@@ -120,6 +121,17 @@ public class ArenaManager {
         return null;
     }
 
+    private Boolean readRanked(ConfigurationSection section) {
+        if (!section.contains("ranked")) {
+            return null;
+        }
+        String raw = section.getString("ranked", "default");
+        if (raw == null || raw.isBlank() || raw.equalsIgnoreCase("default")) {
+            return null;
+        }
+        return Boolean.parseBoolean(raw);
+    }
+
     public void saveAll() {
         YamlConfiguration config = new YamlConfiguration();
         for (Arena arena : arenas.values()) {
@@ -153,6 +165,7 @@ public class ArenaManager {
         config.set(base + "void-y", arena.getVoidY());
         config.set(base + "reset-mode", arena.getResetMode() == null ? "default" : arena.getResetMode().getConfigValue());
         config.set(base + "reset", arena.getResetMode() == ResetMode.BLOCKS);
+        config.set(base + "ranked", arena.getRanked() == null ? "default" : arena.getRanked());
         config.set(base + "server", arena.getServer());
         config.set(base + "waiting", LocationUtil.serialize(arena.getWaitingSpawn()));
         config.set(base + "spectator", LocationUtil.serialize(arena.getSpectatorSpawn()));

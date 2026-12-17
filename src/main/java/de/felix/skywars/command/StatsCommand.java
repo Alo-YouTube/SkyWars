@@ -33,6 +33,11 @@ public class StatsCommand implements CommandExecutor {
             StatsPrinter.sendTopWeek(plugin, sender, 10);
             return true;
         }
+        if (targetName != null && (targetName.equalsIgnoreCase("elo") || targetName.equalsIgnoreCase("ranked")
+                || targetName.equalsIgnoreCase("topelo"))) {
+            StatsPrinter.sendTopElo(plugin, sender, 10);
+            return true;
+        }
         PlayerStats stats;
         if (targetName == null) {
             if (!(sender instanceof Player player)) {

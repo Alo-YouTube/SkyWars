@@ -31,6 +31,10 @@ public class Settings {
     private boolean scoreboard;
     private boolean kitMenuOnJoin;
     private boolean applyVotes;
+    private boolean autoDetectChests;
+    private boolean defaultRanked;
+    private int eloStart;
+    private int eloKFactor;
 
     private Location lobbyLocation;
 
@@ -64,6 +68,10 @@ public class Settings {
         scoreboard = config.getBoolean("settings.scoreboard", true);
         kitMenuOnJoin = config.getBoolean("settings.kit-menu-on-join", false);
         applyVotes = config.getBoolean("settings.apply-votes", true);
+        autoDetectChests = config.getBoolean("settings.auto-detect-chests", true);
+        defaultRanked = config.getBoolean("settings.default-ranked", false);
+        eloStart = Math.max(0, config.getInt("settings.elo-start", 1000));
+        eloKFactor = Math.max(1, Math.min(100, config.getInt("settings.elo-k-factor", 32)));
 
         lobbyLocation = LocationUtil.deserialize(config.getString("lobby.location", ""));
 
@@ -195,6 +203,22 @@ public class Settings {
 
     public boolean isApplyVotes() {
         return applyVotes;
+    }
+
+    public boolean isAutoDetectChests() {
+        return autoDetectChests;
+    }
+
+    public boolean isDefaultRanked() {
+        return defaultRanked;
+    }
+
+    public int getEloStart() {
+        return eloStart;
+    }
+
+    public int getEloKFactor() {
+        return eloKFactor;
     }
 
     public Location getLobbyLocation() {

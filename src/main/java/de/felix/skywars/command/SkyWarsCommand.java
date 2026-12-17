@@ -36,9 +36,9 @@ public class SkyWarsCommand implements CommandExecutor, TabCompleter {
 
     private static final List<String> SUBCOMMANDS = Arrays.asList(
             "help", "join", "leave", "list", "gui", "kit", "vote", "stats", "statsreset", "top", "topweek",
-            "weekly", "hub", "setup", "setupgui", "setwaiting", "setspectator", "addspawn", "addchest",
-            "settype", "setmin", "setmax", "enable", "save", "delete", "start", "setlobby", "reload",
-            "testmap", "setvoid", "setserver", "setreset", "setresetmode", "savepreset", "reset");
+            "topelo", "elo", "ranked", "weekly", "hub", "setup", "setupgui", "setwaiting", "setspectator", "addspawn", "addchest",
+            "detectchests", "settype", "setmin", "setmax", "enable", "save", "delete", "start", "setlobby", "reload",
+            "testmap", "setvoid", "setserver", "setreset", "setresetmode", "setranked", "savepreset", "reset");
 
     private final SkyWarsPlugin plugin;
 
@@ -65,12 +65,14 @@ public class SkyWarsCommand implements CommandExecutor, TabCompleter {
             case "statsreset" -> statsReset(sender, args);
             case "top" -> top(sender, args);
             case "topweek", "week", "weekly" -> topWeek(sender, args);
+            case "topelo", "elo", "ranked" -> topElo(sender, args);
             case "hub", "lobby" -> hub(sender);
             case "setup", "setupgui" -> setup(sender, args);
             case "setwaiting" -> setWaiting(sender, args);
             case "setspectator" -> setSpectator(sender, args);
             case "addspawn" -> addSpawn(sender, args);
             case "addchest" -> addChest(sender, args);
+            case "detectchests" -> detectChests(sender, args);
             case "settype" -> setType(sender, args);
             case "setmin" -> setNumber(sender, args, true);
             case "setmax" -> setNumber(sender, args, false);
@@ -84,6 +86,7 @@ public class SkyWarsCommand implements CommandExecutor, TabCompleter {
             case "setserver" -> setServer(sender, args);
             case "setreset" -> setReset(sender, args);
             case "setresetmode" -> setResetMode(sender, args);
+            case "setranked" -> setRanked(sender, args);
             case "savepreset" -> savePreset(sender, args);
             case "reset" -> reset(sender, args);
             case "reload" -> reload(sender);
@@ -101,6 +104,7 @@ public class SkyWarsCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage(plugin.getMessages().raw("command.help-stats"));
         sender.sendMessage(plugin.getMessages().raw("command.help-top"));
         sender.sendMessage(plugin.getMessages().raw("command.help-topweek"));
+        sender.sendMessage(plugin.getMessages().raw("command.help-topelo"));
         sender.sendMessage(plugin.getMessages().raw("command.help-list"));
         sender.sendMessage(plugin.getMessages().raw("command.help-gui"));
         if (sender.hasPermission("skywars.setup")) {
@@ -128,6 +132,8 @@ public class SkyWarsCommand implements CommandExecutor, TabCompleter {
             sender.sendMessage(plugin.getMessages().raw("command.help-admin22"));
             sender.sendMessage(plugin.getMessages().raw("command.help-admin23"));
             sender.sendMessage(plugin.getMessages().raw("command.help-admin24"));
+            sender.sendMessage(plugin.getMessages().raw("command.help-admin25"));
+            sender.sendMessage(plugin.getMessages().raw("command.help-admin26"));
         }
     }
 
@@ -155,6 +161,19 @@ public class SkyWarsCommand implements CommandExecutor, TabCompleter {
             }
         }
         StatsPrinter.sendTopWeek(plugin, sender, limit);
+    }
+
+    private void topElo(CommandSender sender, String[] args) {
+        int limit = 10;
+        if (args.length > 1) {
+            try {
+                limit = Math.max(1, Math.min(100, Integer.parseInt(args[1])));
+            } catch (NumberFormatException exception) {
+                plugin.getMessages().send(sender, "setup.invalid-number", args[1]);
+                return;
+            }
+        }
+        StatsPrinter.sendTopElo(plugin, sender, limit);
     }
 
     private void statsReset(CommandSender sender, String[] args) {
@@ -321,7 +340,8 @@ public class SkyWarsCommand implements CommandExecutor, TabCompleter {
             } else {
                 status = plugin.getMessages().raw("status.waiting");
             }
-            sender.sendMessage(plugin.getMessages().raw("command.list-entry", arena.getName(),
+            sender.sendMessage(plugin.getMessages().raw("command.list-entry",
+                    arena.getName() + (arena.isEffectiveRanked(plugin.getSettings()) ? " &d[Ranked]" : ""),
                     arena.getType().getDisplay(plugin.getMessages().getLocale()), online, max, status));
         }
     }
@@ -457,6 +477,28 @@ public class SkyWarsCommand implements CommandExecutor, TabCompleter {
         plugin.getMessages().send(player, "setup.chest-added", arena.getChests().size());
     }
 
+    private void detectChests(CommandSender sender, String[] args) {
+        if (!requireSetup(sender)) {
+            return;
+        }
+        if (args.length < 2) {
+            plugin.getMessages().send(sender, "general.usage");
+            return;
+        }
+        Arena arena = arenaOrError(sender, args[1]);
+        if (arena == null) {
+            return;
+        }
+        plugin.getChestDetectionService().detect(arena, added -> {
+            if (added < 0) {
+                plugin.getMessages().send(sender, "setup.chest-detect-no-world", arena.getName());
+                return;
+            }
+            plugin.getArenaManager().save(arena);
+            plugin.getMessages().send(sender, "setup.chests-detected", added, arena.getChests().size());
+        });
+    }
+
     private boolean isChest(Material material) {
         return material == Material.CHEST || material == Material.TRAPPED_CHEST;
     }
@@ -543,6 +585,16 @@ public class SkyWarsCommand implements CommandExecutor, TabCompleter {
         }
         Arena arena = arenaOrError(sender, args[1]);
         if (arena == null) {
+            return;
+        }
+        if (plugin.getSettings().isAutoDetectChests()) {
+            plugin.getChestDetectionService().detect(arena, added -> {
+                if (added > 0) {
+                    plugin.getMessages().send(sender, "setup.chests-detected", added, arena.getChests().size());
+                }
+                plugin.getArenaManager().save(arena);
+                plugin.getMessages().send(sender, "setup.saved", arena.getName());
+            });
             return;
         }
         plugin.getArenaManager().save(arena);
@@ -683,6 +735,35 @@ public class SkyWarsCommand implements CommandExecutor, TabCompleter {
                 mode == null ? "default" : mode.getConfigValue());
     }
 
+    private void setRanked(CommandSender sender, String[] args) {
+        if (!requireSetup(sender)) {
+            return;
+        }
+        if (args.length < 3) {
+            plugin.getMessages().send(sender, "general.usage");
+            return;
+        }
+        Arena arena = arenaOrError(sender, args[1]);
+        if (arena == null) {
+            return;
+        }
+        Boolean value;
+        if (args[2].equalsIgnoreCase("default")) {
+            value = null;
+        } else if (args[2].equalsIgnoreCase("true") || args[2].equalsIgnoreCase("on")) {
+            value = true;
+        } else if (args[2].equalsIgnoreCase("false") || args[2].equalsIgnoreCase("off")) {
+            value = false;
+        } else {
+            plugin.getMessages().send(sender, "setup.ranked-invalid", args[2]);
+            return;
+        }
+        arena.setRanked(value);
+        plugin.getArenaManager().save(arena);
+        plugin.getMessages().send(sender, "setup.ranked-set", arena.getName(),
+                value == null ? "default" : (value ? "Ranked" : "Unranked"));
+    }
+
     private void savePreset(CommandSender sender, String[] args) {
         if (!requireSetup(sender)) {
             return;
@@ -819,8 +900,8 @@ public class SkyWarsCommand implements CommandExecutor, TabCompleter {
             String prefix = args[1].toLowerCase(Locale.ROOT);
             switch (sub) {
                 case "join", "setup", "setupgui", "setwaiting", "setspectator", "addspawn",
-                        "addchest", "settype", "setmin", "setmax", "enable", "save", "delete", "start",
-                        "testmap", "setvoid", "setserver", "setreset", "setresetmode", "savepreset", "reset" -> {
+                        "addchest", "detectchests", "settype", "setmin", "setmax", "enable", "save", "delete", "start",
+                        "testmap", "setvoid", "setserver", "setreset", "setresetmode", "setranked", "savepreset", "reset" -> {
                     for (Arena arena : plugin.getArenaManager().getArenas()) {
                         if (arena.getName().toLowerCase(Locale.ROOT).startsWith(prefix)) {
                             result.add(arena.getName());
@@ -877,6 +958,12 @@ public class SkyWarsCommand implements CommandExecutor, TabCompleter {
                 }
             } else if (sub.equals("setresetmode")) {
                 for (String option : Arrays.asList("preset", "blocks", "off", "default")) {
+                    if (option.startsWith(prefix)) {
+                        result.add(option);
+                    }
+                }
+            } else if (sub.equals("setranked")) {
+                for (String option : Arrays.asList("true", "false", "default")) {
                     if (option.startsWith(prefix)) {
                         result.add(option);
                     }

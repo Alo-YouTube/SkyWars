@@ -39,6 +39,16 @@ settings:
   kit-menu-on-join: false
   # Keep the arena world's time/weather in sync with the votes
   apply-votes: true
+  # Automatically detect all chests in the arena world when an arena is saved
+  # (also available on demand with /sw detectchests <arena>)
+  auto-detect-chests: true
+  # Default ranked mode for arenas that do not set it explicitly
+  # (overridable per arena with /sw setranked <arena> <true|false|default>)
+  default-ranked: false
+  # Elo rating every player starts with
+  elo-start: 1000
+  # Elo K-factor: how strongly a single ranked game changes the rating
+  elo-k-factor: 32
 
 lobby:
   # Format: world,x,y,z,yaw,pitch  (use /skywars setlobby)

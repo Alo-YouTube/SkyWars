@@ -49,6 +49,8 @@ public class StatsManager {
                 playerStats.setWins(root.getInt(key + ".wins", 0));
                 playerStats.setLosses(root.getInt(key + ".losses", 0));
                 playerStats.setGames(root.getInt(key + ".games", 0));
+                playerStats.setElo(root.getInt(key + ".elo", plugin.getSettings().getEloStart()));
+                playerStats.setRankedGames(root.getInt(key + ".ranked-games", 0));
                 playerStats.setWeeklyKills(root.getInt(key + ".weekly-kills", 0));
                 playerStats.setWeeklyDeaths(root.getInt(key + ".weekly-deaths", 0));
                 playerStats.setWeeklyWins(root.getInt(key + ".weekly-wins", 0));
@@ -72,6 +74,8 @@ public class StatsManager {
             config.set(base + "wins", playerStats.getWins());
             config.set(base + "losses", playerStats.getLosses());
             config.set(base + "games", playerStats.getGames());
+            config.set(base + "elo", playerStats.getElo());
+            config.set(base + "ranked-games", playerStats.getRankedGames());
             config.set(base + "weekly-kills", playerStats.getWeeklyKills());
             config.set(base + "weekly-deaths", playerStats.getWeeklyDeaths());
             config.set(base + "weekly-wins", playerStats.getWeeklyWins());
@@ -90,6 +94,7 @@ public class StatsManager {
         String week = currentWeekKey();
         PlayerStats playerStats = stats.computeIfAbsent(uuid, key -> {
             PlayerStats created = new PlayerStats(key, name == null ? key.toString() : name);
+            created.setElo(plugin.getSettings().getEloStart());
             created.resetWeek(week);
             return created;
         });
@@ -163,6 +168,67 @@ public class StatsManager {
         PlayerStats stats = getOrCreate(uuid, name);
         stats.setGames(stats.getGames() + 1);
         stats.setWeeklyGames(stats.getWeeklyGames() + 1);
+    }
+
+    public void addElo(UUID uuid, String name, int delta) {
+        PlayerStats stats = getOrCreate(uuid, name);
+        stats.setElo(stats.getElo() + delta);
+        stats.addRankedGame();
+    }
+
+    public List<PlayerStats> rankedByElo() {
+        List<PlayerStats> ranked = new ArrayList<>();
+        for (PlayerStats stats : stats.values()) {
+            if (stats.getRankedGames() > 0) {
+                ranked.add(stats);
+            }
+        }
+        ranked.sort((a, b) -> {
+            int compare = Integer.compare(b.getElo(), a.getElo());
+            if (compare != 0) {
+                return compare;
+            }
+            compare = Integer.compare(b.getWins(), a.getWins());
+            if (compare != 0) {
+                return compare;
+            }
+            compare = Integer.compare(b.getKills(), a.getKills());
+            if (compare != 0) {
+                return compare;
+            }
+            return a.getName().compareToIgnoreCase(b.getName());
+        });
+        return ranked;
+    }
+
+    public List<PlayerStats> topByElo(int limit) {
+        List<PlayerStats> ranked = rankedByElo();
+        int size = Math.max(0, Math.min(limit, ranked.size()));
+        return new ArrayList<>(ranked.subList(0, size));
+    }
+
+    public Rank rankOf(PlayerStats target) {
+        if (target == null) {
+            return Rank.NONE;
+        }
+        int position = 1;
+        for (PlayerStats stats : rankedByElo()) {
+            if (stats.getUuid().equals(target.getUuid())) {
+                return Rank.forPosition(position);
+            }
+            position++;
+        }
+        return Rank.NONE;
+    }
+
+    public Map<UUID, Rank> rankMap() {
+        Map<UUID, Rank> ranks = new LinkedHashMap<>();
+        int position = 1;
+        for (PlayerStats stats : rankedByElo()) {
+            ranks.put(stats.getUuid(), Rank.forPosition(position));
+            position++;
+        }
+        return ranks;
     }
 
     public boolean reset(UUID uuid) {

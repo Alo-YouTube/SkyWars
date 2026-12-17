@@ -5,6 +5,8 @@ import de.felix.skywars.config.Messages;
 import org.bukkit.command.CommandSender;
 
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 public final class StatsPrinter {
 
@@ -15,7 +17,9 @@ public final class StatsPrinter {
         Messages messages = plugin.getMessages();
         sender.sendMessage(messages.raw("stats.header"));
         sender.sendMessage(messages.raw("stats.line", messages.raw("stats.player"), stats.getName()));
-        sender.sendMessage(messages.raw("stats.line", messages.raw("stats.rank"), Rank.of(stats).getDisplay()));
+        sender.sendMessage(messages.raw("stats.line", messages.raw("stats.rank"),
+                plugin.getStatsManager().rankOf(stats).getDisplay()));
+        sender.sendMessage(messages.raw("stats.line", messages.raw("stats.elo"), stats.getElo()));
         sender.sendMessage(messages.raw("stats.line", messages.raw("stats.kills"), stats.getKills()));
         sender.sendMessage(messages.raw("stats.line", messages.raw("stats.deaths"), stats.getDeaths()));
         sender.sendMessage(messages.raw("stats.line", messages.raw("stats.wins"), stats.getWins()));
@@ -31,10 +35,12 @@ public final class StatsPrinter {
             messages.sendRaw(sender, "stats.none");
             return;
         }
+        Map<UUID, Rank> ranks = plugin.getStatsManager().rankMap();
         sender.sendMessage(messages.raw("stats.top-header"));
         int position = 1;
         for (PlayerStats stats : top) {
-            sender.sendMessage(messages.raw("stats.top-line", position, Rank.of(stats).getDisplay(),
+            sender.sendMessage(messages.raw("stats.top-line", position,
+                    ranks.getOrDefault(stats.getUuid(), Rank.NONE).getDisplay(),
                     stats.getName(), stats.getKdr(), stats.getWins(), stats.getKills()));
             position++;
         }
@@ -52,6 +58,23 @@ public final class StatsPrinter {
         for (PlayerStats stats : top) {
             sender.sendMessage(messages.raw("stats.topweek-line", position, stats.getName(),
                     stats.getWeeklyWins(), stats.getWeeklyKills(), stats.getWeeklyKdr()));
+            position++;
+        }
+    }
+
+    public static void sendTopElo(SkyWarsPlugin plugin, CommandSender sender, int limit) {
+        Messages messages = plugin.getMessages();
+        List<PlayerStats> top = plugin.getStatsManager().topByElo(limit);
+        if (top.isEmpty()) {
+            messages.sendRaw(sender, "stats.none");
+            return;
+        }
+        sender.sendMessage(messages.raw("stats.elotop-header"));
+        int position = 1;
+        for (PlayerStats stats : top) {
+            sender.sendMessage(messages.raw("stats.elotop-line", position,
+                    Rank.forPosition(position).getDisplay(), stats.getName(),
+                    stats.getElo(), stats.getWins()));
             position++;
         }
     }

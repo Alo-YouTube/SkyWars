@@ -24,6 +24,7 @@ public class Arena {
     private int maxTeams;
     private int voidY;
     private ResetMode resetMode;
+    private Boolean ranked;
     private String server;
     private final Map<TeamColor, List<Location>> teamSpawns;
     private final List<Location> chests;
@@ -131,6 +132,21 @@ public class Arena {
             return resetMode;
         }
         return settings == null ? ResetMode.BLOCKS : settings.getResetMode();
+    }
+
+    public Boolean getRanked() {
+        return ranked;
+    }
+
+    public void setRanked(Boolean ranked) {
+        this.ranked = ranked;
+    }
+
+    public boolean isEffectiveRanked(Settings settings) {
+        if (ranked != null) {
+            return ranked;
+        }
+        return settings != null && settings.isDefaultRanked();
     }
 
     public String getServer() {

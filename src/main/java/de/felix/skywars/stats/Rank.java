@@ -2,26 +2,27 @@ package de.felix.skywars.stats;
 
 public enum Rank {
 
-    DIAMOND("P", "Diamond", "#1E3A8A", 3.00),
-    GOLD("G", "Gold", "#FFD700", 2.00),
-    BRONZE("B", "Bronze", "#CD7F32", 1.25),
-    KUPFER("K", "Kupfer", "#B87333", 0.75),
-    UNRANKED("U", "Unranked", "#9E9E9E", Double.NEGATIVE_INFINITY);
+    LEGEND("L", "Legend", "#8A2BE2", 1),
+    CHAMPION("C", "Champion", "#33CCFF", 3),
+    MASTER("M", "Master", "#FF0000", 5),
+    ELITE("E", "Elite", "#FF66CC", 10),
+    PRO("P", "Pro", "#32CD32", 20),
+    NONE("", "Unranked", "#9E9E9E", Integer.MAX_VALUE);
 
     private final String tag;
     private final String displayName;
     private final String color;
-    private final double minKdr;
+    private final int maxPosition;
 
-    Rank(String tag, String displayName, String color, double minKdr) {
+    Rank(String tag, String displayName, String color, int maxPosition) {
         this.tag = tag;
         this.displayName = displayName;
         this.color = color;
-        this.minKdr = minKdr;
+        this.maxPosition = maxPosition;
     }
 
     public String getTag() {
-        return "{" + tag + "}";
+        return tag.isEmpty() ? "" : "{" + tag + "}";
     }
 
     public String getDisplayName() {
@@ -29,26 +30,26 @@ public enum Rank {
     }
 
     public String getDisplay() {
-        return "&" + color + getTag() + " " + displayName;
+        String prefix = "&" + color;
+        if (tag.isEmpty()) {
+            return prefix + displayName;
+        }
+        return prefix + getTag() + " " + displayName;
     }
 
-    public double getMinKdr() {
-        return minKdr;
+    public int getMaxPosition() {
+        return maxPosition;
     }
 
-    public static Rank of(PlayerStats stats) {
-        if (stats == null) {
-            return UNRANKED;
+    public static Rank forPosition(int position) {
+        if (position <= 0) {
+            return NONE;
         }
-        if (stats.getGames() <= 0) {
-            return KUPFER;
-        }
-        double kdr = stats.getKdrValue();
         for (Rank rank : values()) {
-            if (rank != UNRANKED && kdr >= rank.minKdr) {
+            if (rank != NONE && position <= rank.maxPosition) {
                 return rank;
             }
         }
-        return UNRANKED;
+        return NONE;
     }
 }

@@ -17,6 +17,7 @@ import de.felix.skywars.scoreboard.ScoreboardManager;
 import de.felix.skywars.stats.StatsManager;
 import de.felix.skywars.world.ArenaResetService;
 import de.felix.skywars.world.ArenaWorldService;
+import de.felix.skywars.world.ChestDetectionService;
 import de.felix.skywars.world.PresetService;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandExecutor;
@@ -34,6 +35,7 @@ public final class SkyWarsPlugin extends JavaPlugin {
     private Messages messages;
     private ArenaManager arenaManager;
     private ArenaWorldService arenaWorldService;
+    private ChestDetectionService chestDetectionService;
     private PresetService presetService;
     private GameManager gameManager;
     private KitManager kitManager;
@@ -55,6 +57,7 @@ public final class SkyWarsPlugin extends JavaPlugin {
         settings = new Settings(this);
         arenaManager = new ArenaManager(this);
         arenaWorldService = new ArenaWorldService(this);
+        chestDetectionService = new ChestDetectionService(this);
         arenaManager.load();
         arenaWorldService.loadConfiguredWorlds();
         resolveArenaLocations();
@@ -176,6 +179,10 @@ public final class SkyWarsPlugin extends JavaPlugin {
 
     public ArenaWorldService getArenaWorldService() {
         return arenaWorldService;
+    }
+
+    public ChestDetectionService getChestDetectionService() {
+        return chestDetectionService;
     }
 
     public PresetService getPresetService() {

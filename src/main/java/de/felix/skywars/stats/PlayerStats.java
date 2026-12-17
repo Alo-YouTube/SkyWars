@@ -18,6 +18,8 @@ public class PlayerStats {
     private int weeklyLosses;
     private int weeklyGames;
     private String weekKey;
+    private int elo = 1000;
+    private int rankedGames;
 
     public PlayerStats(UUID uuid, String name) {
         this.uuid = uuid;
@@ -76,6 +78,26 @@ public class PlayerStats {
 
     public void setGames(int games) {
         this.games = Math.max(0, games);
+    }
+
+    public int getElo() {
+        return elo;
+    }
+
+    public void setElo(int elo) {
+        this.elo = Math.max(0, elo);
+    }
+
+    public int getRankedGames() {
+        return rankedGames;
+    }
+
+    public void setRankedGames(int rankedGames) {
+        this.rankedGames = Math.max(0, rankedGames);
+    }
+
+    public void addRankedGame() {
+        this.rankedGames++;
     }
 
     public String getKdr() {

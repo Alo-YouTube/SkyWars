@@ -102,6 +102,12 @@ public class SetupGUI extends AbstractGui {
                 .lore(plugin.getMessages().raw("gui.setup-reset-lore"))
                 .build());
 
+        boolean ranked = arena.isEffectiveRanked(plugin.getSettings());
+        inventory.setItem(24, new ItemBuilder(ranked ? Material.DIAMOND : Material.COAL)
+                .name(plugin.getMessages().raw("gui.setup-ranked", ranked ? "Ranked" : "Unranked"))
+                .lore(plugin.getMessages().raw("gui.setup-ranked-lore"))
+                .build());
+
         inventory.setItem(28, new ItemBuilder(Material.FEATHER)
                 .name(plugin.getMessages().raw("gui.setup-tpwaiting"))
                 .build());
@@ -123,6 +129,7 @@ public class SetupGUI extends AbstractGui {
         summary.add("&7Min: &f" + arena.getEffectiveMinPlayers(plugin.getSettings()));
         summary.add("&7Max Teams: &f" + arena.getEffectiveMaxTeams(plugin.getSettings()));
         summary.add("&7Auto-Reset: &f" + arena.getEffectiveResetMode(plugin.getSettings()).getConfigValue());
+        summary.add("&7Ranked: &f" + (arena.isEffectiveRanked(plugin.getSettings()) ? "Ranked" : "Unranked"));
         if (arena.hasServer()) {
             summary.add("&7Server: &f" + arena.getServer());
         }
@@ -224,11 +231,34 @@ public class SetupGUI extends AbstractGui {
                 refresh();
             }
             case 22 -> {
+                if (plugin.getSettings().isAutoDetectChests()) {
+                    plugin.getChestDetectionService().detect(arena, added -> {
+                        persist();
+                        if (!player.isOnline()) {
+                            return;
+                        }
+                        if (added > 0) {
+                            plugin.getMessages().send(player, "setup.chests-detected", added, arena.getChests().size());
+                        }
+                        plugin.getMessages().send(player, "setup.saved", arena.getName());
+                    });
+                    return;
+                }
                 persist();
                 plugin.getMessages().send(player, "setup.saved", arena.getName());
             }
             case 23 -> {
                 arena.setResetMode(nextResetMode(arena.getResetMode()));
+                persist();
+                refresh();
+            }
+            case 24 -> {
+                boolean current = arena.getRanked() != null
+                        ? arena.getRanked()
+                        : plugin.getSettings().isDefaultRanked();
+                arena.setRanked(!current);
+                plugin.getMessages().send(player, "setup.ranked-set", arena.getName(),
+                        arena.isEffectiveRanked(plugin.getSettings()) ? "Ranked" : "Unranked");
                 persist();
                 refresh();
             }
