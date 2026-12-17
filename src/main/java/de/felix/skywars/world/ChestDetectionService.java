@@ -108,23 +108,22 @@ public class ChestDetectionService {
 
         File regionDirectory = new File(world.getWorldFolder(), "region");
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
-            boolean complete = scanRegionDirectory(world, regionDirectory, bounds, found, loadedChunks);
-            Bukkit.getScheduler().runTask(plugin, () -> callback.accept(apply(arena, world, bounds, found, complete)));
+            scanRegionDirectory(world, regionDirectory, bounds, found, loadedChunks);
+            Bukkit.getScheduler().runTask(plugin, () -> callback.accept(apply(arena, world, bounds, found)));
         });
     }
 
-    private Result apply(Arena arena, World world, Bounds bounds, Map<Long, Location> found, boolean complete) {
+    private Result apply(Arena arena, World world, Bounds bounds, Map<Long, Location> found) {
         if (Bukkit.getWorld(world.getName()) != world) {
             // The world was unloaded or replaced (preset reset) while it was scanned.
             return new Result(0, 0);
         }
         int size = arena.getChests().size();
-        if (complete) {
-            // Only a scan without unreadable chunks proves that a chest is really gone.
-            arena.getChests().removeIf(chest -> world.equals(chest.getWorld())
-                    && bounds.contains(chest.getBlockX(), chest.getBlockZ())
-                    && !found.containsKey(blockKey(chest.getBlockX(), chest.getBlockY(), chest.getBlockZ())));
-        }
+        // The region files can lag behind the server, so only the live block proves a chest is gone.
+        arena.getChests().removeIf(chest -> chest.isWorldLoaded() && world.equals(chest.getWorld())
+                && bounds.contains(chest.getBlockX(), chest.getBlockZ())
+                && !found.containsKey(blockKey(chest.getBlockX(), chest.getBlockY(), chest.getBlockZ()))
+                && !isChest(chest.getBlock().getType()));
         int removed = size - arena.getChests().size();
         size = arena.getChests().size();
         for (Location location : found.values()) {
@@ -184,9 +183,7 @@ public class ChestDetectionService {
                 continue;
             }
             for (BlockState state : chunk.getTileEntities()) {
-                Material type = state.getType();
-                if ((type == Material.CHEST || type == Material.TRAPPED_CHEST)
-                        && bounds.contains(state.getX(), state.getZ())) {
+                if (isChest(state.getType()) && bounds.contains(state.getX(), state.getZ())) {
                     Location location = state.getLocation();
                     found.put(blockKey(location.getBlockX(), location.getBlockY(), location.getBlockZ()), location);
                 }
@@ -194,19 +191,21 @@ public class ChestDetectionService {
         }
     }
 
-    /** Returns whether every chunk inside the bounds could be read. */
-    private boolean scanRegionDirectory(World world, File directory, Bounds bounds, Map<Long, Location> found,
-                                        Set<Long> skipChunks) {
+    private static boolean isChest(Material type) {
+        return type == Material.CHEST || type == Material.TRAPPED_CHEST;
+    }
+
+    private void scanRegionDirectory(World world, File directory, Bounds bounds, Map<Long, Location> found,
+                                     Set<Long> skipChunks) {
         File[] files = directory.listFiles((dir, name) -> name.startsWith("r.") && name.endsWith(".mca"));
         if (files == null) {
             plugin.getLogger().warning("Region directory '" + directory.getAbsolutePath()
                     + "' for world '" + world.getName() + "' does not exist.");
-            return false;
+            return;
         }
         int[] compressionCounts = new int[256];
         int parsedChunks = 0;
         int failedChunks = 0;
-        boolean complete = true;
         for (File file : files) {
             int[] region = parseRegionCoordinates(file.getName());
             if (region == null) {
@@ -239,7 +238,6 @@ public class ChestDetectionService {
                         continue;
                     }
                     if (chunkData == null) {
-                        complete = false;
                         continue;
                     }
                     try {
@@ -250,7 +248,6 @@ public class ChestDetectionService {
                     }
                 }
             } catch (IOException exception) {
-                complete = false;
                 plugin.getLogger().warning("Could not read region file '" + file.getName()
                         + "' for world '" + world.getName() + "': " + exception.getMessage());
             }
@@ -265,7 +262,6 @@ public class ChestDetectionService {
                         + world.getName() + "'.");
             }
         }
-        return complete && failedChunks == 0;
     }
 
     private byte[] readChunkData(RandomAccessFile raf, int offset, int sectors, int[] compressionCounts) throws IOException {
@@ -454,8 +450,11 @@ public class ChestDetectionService {
                 return;
             }
             String name = readNbtString(in);
-            if (root && type == TAG_LIST && "block_entities".equals(name)) {
+            if (root && type == TAG_LIST && ("block_entities".equals(name) || "TileEntities".equals(name))) {
                 readBlockEntities(in, world, bounds, found);
+            } else if (root && type == TAG_COMPOUND && "Level".equals(name)) {
+                // Chunks last saved before 1.18 (imported maps) keep their "TileEntities" inside "Level".
+                readCompound(in, world, bounds, found, true);
             } else {
                 skipTag(in, type);
             }
@@ -531,7 +530,8 @@ public class ChestDetectionService {
         if (id == null) {
             return false;
         }
-        return id.endsWith(":chest") || id.endsWith(":trapped_chest");
+        // "Chest" is the id of chests and trapped chests in chunks saved before 1.11.
+        return id.endsWith(":chest") || id.endsWith(":trapped_chest") || id.equals("Chest");
     }
 
     private void skipTag(DataInputStream in, int type) throws IOException {
