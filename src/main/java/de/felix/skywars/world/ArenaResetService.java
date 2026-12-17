@@ -175,8 +175,8 @@ public class ArenaResetService {
             }
             Block block = location.getBlock();
             if (block.getState() instanceof Chest chest) {
+                // No chest.update() here: it would write the pre-clear snapshot back into the chest.
                 chest.getBlockInventory().clear();
-                chest.update(true, false);
                 cleared++;
             }
         }

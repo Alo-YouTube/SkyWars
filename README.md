@@ -174,6 +174,16 @@ Eine Arena ist bereit, wenn:
 - mindestens ein Team-Spawn existiert
 - mindestens eine Chest existiert
 
+Chests müssen nicht einzeln eingetragen werden: `/sw save <arena>` (oder der
+Speichern-Knopf im Setup-GUI) gleicht die Chest-Liste mit der Map ab, ebenso jede
+neu geöffnete Runde. Neue Chests kommen dazu, entfernte fallen raus. Eine Welt, die
+nur von einer Arena genutzt wird, wird komplett durchsucht. In der Hauptwelt des
+Servers und in Welten mit mehreren Arenen ist es nur der Bereich 64 Blöcke um die
+Spawns der Arena (dort also erst die Spawns setzen), damit fremde Chests nicht
+geleert und befüllt werden.
+`/sw save` meldet außerdem, was der Arena noch fehlt, und legt im Reset-Modus
+`preset` das Preset an, falls noch keines existiert.
+
 ---
 
 ## 5. Kits

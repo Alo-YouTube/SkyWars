@@ -83,6 +83,14 @@ public class GameManager {
         if (game == null) {
             game = new Game(plugin, arena);
             gamesByArena.put(key, game);
+            if (plugin.getSettings().isAutoDetectChests()) {
+                // Keeps the chest list in sync with the map, so edited maps need no manual detection.
+                plugin.getChestDetectionService().detect(arena, result -> {
+                    if (result != null && result.changed()) {
+                        plugin.getArenaManager().save(arena);
+                    }
+                });
+            }
         }
         if (!game.join(player)) {
             if (game.getPlayers().isEmpty() && game.getState() == GameState.WAITING) {
