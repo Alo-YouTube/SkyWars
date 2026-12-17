@@ -39,8 +39,11 @@ settings:
   kit-menu-on-join: false
   # Keep the arena world's time/weather in sync with the votes
   apply-votes: true
-  # Automatically detect all chests in the arena world when an arena is saved
-  # (also available on demand with /sw detectchests <arena>)
+  # Keep the chest list in sync with the map automatically: when an arena is saved
+  # and whenever a new round is opened, new chests are added and removed ones dropped
+  # (also available on demand with /sw detectchests <arena>).
+  # Worlds created by the plugin are scanned completely, any other world only
+  # within 64 blocks around the arena's spawns.
   auto-detect-chests: true
   # Default ranked mode for arenas that do not set it explicitly
   # (overridable per arena with /sw setranked <arena> <true|false|default>)

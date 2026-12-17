@@ -489,13 +489,11 @@ public class SkyWarsCommand implements CommandExecutor, TabCompleter {
         if (arena == null) {
             return;
         }
-        plugin.getChestDetectionService().detect(arena, added -> {
-            if (added < 0) {
-                plugin.getMessages().send(sender, "setup.chest-detect-no-world", arena.getName());
-                return;
+        plugin.getChestDetectionService().detect(arena, result -> {
+            if (result != null && result.changed()) {
+                plugin.getArenaManager().save(arena);
             }
-            plugin.getArenaManager().save(arena);
-            plugin.getMessages().send(sender, "setup.chests-detected", added, arena.getChests().size());
+            plugin.getArenaManager().sendChestResult(sender, arena, result);
         });
     }
 
@@ -587,18 +585,7 @@ public class SkyWarsCommand implements CommandExecutor, TabCompleter {
         if (arena == null) {
             return;
         }
-        if (plugin.getSettings().isAutoDetectChests()) {
-            plugin.getChestDetectionService().detect(arena, added -> {
-                if (added > 0) {
-                    plugin.getMessages().send(sender, "setup.chests-detected", added, arena.getChests().size());
-                }
-                plugin.getArenaManager().save(arena);
-                plugin.getMessages().send(sender, "setup.saved", arena.getName());
-            });
-            return;
-        }
-        plugin.getArenaManager().save(arena);
-        plugin.getMessages().send(sender, "setup.saved", arena.getName());
+        plugin.getArenaManager().saveSetup(arena, sender);
     }
 
     private void delete(CommandSender sender, String[] args) {

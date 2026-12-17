@@ -230,23 +230,7 @@ public class SetupGUI extends AbstractGui {
                 persist();
                 refresh();
             }
-            case 22 -> {
-                if (plugin.getSettings().isAutoDetectChests()) {
-                    plugin.getChestDetectionService().detect(arena, added -> {
-                        persist();
-                        if (!player.isOnline()) {
-                            return;
-                        }
-                        if (added > 0) {
-                            plugin.getMessages().send(player, "setup.chests-detected", added, arena.getChests().size());
-                        }
-                        plugin.getMessages().send(player, "setup.saved", arena.getName());
-                    });
-                    return;
-                }
-                persist();
-                plugin.getMessages().send(player, "setup.saved", arena.getName());
-            }
+            case 22 -> plugin.getArenaManager().saveSetup(arena, player);
             case 23 -> {
                 arena.setResetMode(nextResetMode(arena.getResetMode()));
                 persist();

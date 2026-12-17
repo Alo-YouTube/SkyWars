@@ -2,7 +2,10 @@ package de.felix.skywars.arena;
 
 import de.felix.skywars.SkyWarsPlugin;
 import de.felix.skywars.util.LocationUtil;
+import de.felix.skywars.world.ChestDetectionService;
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 
@@ -133,7 +136,8 @@ public class ArenaManager {
     }
 
     public void saveAll() {
-        YamlConfiguration config = new YamlConfiguration();
+        // Start from the file so arenas with an unloaded world keep their stored locations.
+        YamlConfiguration config = file.exists() ? YamlConfiguration.loadConfiguration(file) : new YamlConfiguration();
         for (Arena arena : arenas.values()) {
             writeArena(config, arena);
         }
@@ -167,6 +171,13 @@ public class ArenaManager {
         config.set(base + "reset", arena.getResetMode() == ResetMode.BLOCKS);
         config.set(base + "ranked", arena.getRanked() == null ? "default" : arena.getRanked());
         config.set(base + "server", arena.getServer());
+        if (!isWorldLoaded(arena)) {
+            // Locations cannot be resolved without their world (preset worlds are deleted
+            // after every round), so the in-memory lists are empty or stale. Writing them
+            // would wipe the chests and spawns stored in arenas.yml.
+            return;
+        }
+        config.set(base + "team-spawns", null);
         config.set(base + "waiting", LocationUtil.serialize(arena.getWaitingSpawn()));
         config.set(base + "spectator", LocationUtil.serialize(arena.getSpectatorSpawn()));
 
@@ -231,10 +242,80 @@ public class ArenaManager {
     public List<Arena> getPlayableArenas() {
         List<Arena> result = new ArrayList<>();
         for (Arena arena : arenas.values()) {
-            if (arena.isReady() || (arena.isEnabled() && arena.hasServer() && plugin.getSettings().isProxyEnabled())) {
+            if (isPlayable(arena)) {
                 result.add(arena);
             }
         }
         return result;
+    }
+
+    public boolean isPlayable(Arena arena) {
+        if (arena.isReady()) {
+            return true;
+        }
+        if (!arena.isEnabled()) {
+            return false;
+        }
+        if (arena.hasServer() && plugin.getSettings().isProxyEnabled()) {
+            return true;
+        }
+        // A preset arena has no world (and so no resolved chests/spawns) between rounds and
+        // after a restart. The world is rebuilt on join, which then checks readiness itself.
+        return !isWorldLoaded(arena)
+                && arena.getEffectiveResetMode(plugin.getSettings()) == ResetMode.PRESET
+                && plugin.getPresetService().hasPreset(arena);
+    }
+
+    private boolean isWorldLoaded(Arena arena) {
+        String world = arena.getWorldName();
+        return world == null || world.isBlank() || Bukkit.getWorld(world) != null;
+    }
+
+    /**
+     * The "save" action of the setup: syncs the chest list with the map, stores the
+     * arena, creates a missing preset for a preset arena and reports what is still missing.
+     */
+    public void saveSetup(Arena arena, CommandSender sender) {
+        if (plugin.getSettings().isAutoDetectChests()) {
+            plugin.getChestDetectionService().detect(arena, result -> {
+                if (result == null || result.changed()) {
+                    sendChestResult(sender, arena, result);
+                }
+                finishSetup(arena, sender);
+            });
+        } else {
+            finishSetup(arena, sender);
+        }
+    }
+
+    public void sendChestResult(CommandSender sender, Arena arena, ChestDetectionService.Result result) {
+        if (result == null) {
+            plugin.getMessages().send(sender, "setup.chest-detect-no-world", arena.getName());
+        } else if (result.removed() > 0) {
+            plugin.getMessages().send(sender, "setup.chests-synced", result.added(), result.removed(),
+                    arena.getChests().size());
+        } else {
+            plugin.getMessages().send(sender, "setup.chests-detected", result.added(), arena.getChests().size());
+        }
+    }
+
+    private void finishSetup(Arena arena, CommandSender sender) {
+        save(arena);
+        plugin.getMessages().send(sender, "setup.saved", arena.getName());
+        if (arena.getEffectiveResetMode(plugin.getSettings()) == ResetMode.PRESET && isWorldLoaded(arena)
+                && plugin.getGameManager().getGame(arena) == null) {
+            if (plugin.getPresetService().hasPreset(arena)) {
+                // Never overwrite the master copy implicitly: the loaded world may be a played map.
+                plugin.getMessages().send(sender, "setup.preset-hint", arena.getName());
+            } else {
+                // Without a preset the arena would never be reset.
+                plugin.getMessages().send(sender, plugin.getPresetService().savePreset(arena)
+                        ? "setup.preset-saved" : "setup.preset-save-failed", arena.getName());
+            }
+        }
+        if (!isPlayable(arena)) {
+            plugin.getMessages().send(sender, "setup.not-ready", arena.getName(),
+                    String.join(", ", arena.getMissingSetupParts()));
+        }
     }
 }

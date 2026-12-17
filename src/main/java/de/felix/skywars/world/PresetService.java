@@ -77,6 +77,9 @@ public class PresetService {
 
         if (unloaded) {
             reloadAfterSave(worldName, previousLocations);
+            // The reload created a new World object; without this the arena's chests and
+            // spawns keep pointing at the unloaded one and chests are filled in a dead world.
+            plugin.getArenaManager().resolveLocations(arena);
         }
 
         if (!copied) {

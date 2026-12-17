@@ -110,6 +110,7 @@ de:
   setup.spawn-removed: "&eLetzter Spawn von Team &e{0}&e entfernt."
   setup.chest-added: "&aChest hinzugefügt &7({0} insgesamt)&a."
   setup.chests-detected: "&a{0} Chest(s) automatisch erkannt &7({1} insgesamt)&a."
+  setup.chests-synced: "&a{0} Chest(s) neu erkannt, &e{1}&a nicht mehr vorhandene entfernt &7({2} insgesamt)&a."
   setup.chest-detect-no-world: "&cDie Arena-Welt von &e{0}&c konnte nicht geladen werden."
   setup.chests-cleared: "&eAlle Chests entfernt."
   setup.enabled: "&aArena &e{0}&a aktiviert."
@@ -137,6 +138,7 @@ de:
   setup.preset-save-failed: "&cPreset für Arena &e{0}&c konnte nicht gespeichert werden."
   setup.preset-save-running: "&cPreset für Arena &e{0}&c kann nicht gespeichert werden, während ein Spiel läuft."
   setup.preset-missing: "&cFür Arena &e{0}&c existiert kein Preset. Nutze &e/sw savepreset {0}&c."
+  setup.preset-hint: "&7Map geändert? &e/sw savepreset {0}&7 aktualisiert das Preset."
   setup.server-set: "&aServer für &e{0}&a: &e{1}"
   setup.world-conflict: "&cDie Welt &e{0}&c existiert bereits und ist keine SkyWars-Welt. Nutze &e/sw testmap {1} <weltname>&c."
 
@@ -360,6 +362,7 @@ en:
   setup.spawn-removed: "&eRemoved the last spawn of team &e{0}&e."
   setup.chest-added: "&aChest added &7({0} total)&a."
   setup.chests-detected: "&a{0} chest(s) detected automatically &7({1} total)&a."
+  setup.chests-synced: "&a{0} chest(s) detected, &e{1}&a missing one(s) removed &7({2} total)&a."
   setup.chest-detect-no-world: "&cCould not load the arena world of &e{0}&c."
   setup.chests-cleared: "&eAll chests removed."
   setup.enabled: "&aArena &e{0}&a enabled."
@@ -387,6 +390,7 @@ en:
   setup.preset-save-failed: "&cCould not save preset for arena &e{0}&c."
   setup.preset-save-running: "&cThe preset for arena &e{0}&c cannot be saved while a game is running."
   setup.preset-missing: "&cArena &e{0}&c has no preset. Use &e/sw savepreset {0}&c."
+  setup.preset-hint: "&7Changed the map? &e/sw savepreset {0}&7 updates the preset."
   setup.server-set: "&aServer for &e{0}&a: &e{1}"
   setup.world-conflict: "&cThe world &e{0}&c already exists and is not a SkyWars world. Use &e/sw testmap {1} <worldname>&c."
 

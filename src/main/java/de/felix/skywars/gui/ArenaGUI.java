@@ -34,7 +34,7 @@ public class ArenaGUI extends AbstractGui {
             Game game = plugin.getGameManager().getGame(arena);
             int online = game == null ? 0 : game.getOnlinePlayerCount();
             boolean remote = arena.hasServer() && plugin.getSettings().isProxyEnabled();
-            boolean joinable = arena.isReady() || remote;
+            boolean joinable = plugin.getArenaManager().isPlayable(arena);
             List<String> lore = new ArrayList<>();
             lore.add(plugin.getMessages().raw("gui.arena-item-mode", arena.getType().getDisplay(locale)));
             lore.add(plugin.getMessages().raw("gui.arena-item-players", online, arena.getEffectiveMaxPlayers(plugin.getSettings())));

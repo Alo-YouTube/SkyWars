@@ -16,11 +16,13 @@ import java.io.File;
 import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.IntConsumer;
+import java.util.function.Consumer;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.InflaterInputStream;
 
@@ -29,6 +31,10 @@ import java.util.zip.InflaterInputStream;
  * are inspected directly on the main thread; all remaining chunks are read from
  * the world's region files on an async thread and the NBT data is parsed for
  * chest block entities. Results are applied back on the main thread.
+ * <p>
+ * Worlds created by the plugin are scanned completely. In any other world only
+ * the area around the arena's spawns is scanned, because every detected chest is
+ * emptied and refilled with loot when a round starts.
  */
 public class ChestDetectionService {
 
@@ -48,6 +54,28 @@ public class ChestDetectionService {
     private static final int TAG_LIST = 9;
     private static final int TAG_COMPOUND = 10;
 
+    /** Blocks scanned around the arena's spawns in worlds the plugin does not manage. */
+    private static final int SCAN_MARGIN = 64;
+
+    /** Outcome of a detection run. */
+    public record Result(int added, int removed) {
+        public boolean changed() {
+            return added > 0 || removed > 0;
+        }
+    }
+
+    private record Bounds(int minX, int minZ, int maxX, int maxZ) {
+        boolean contains(int x, int z) {
+            return x >= minX && x <= maxX && z >= minZ && z <= maxZ;
+        }
+
+        boolean intersectsChunk(int chunkX, int chunkZ) {
+            int x = chunkX << 4;
+            int z = chunkZ << 4;
+            return x <= maxX && x + 15 >= minX && z <= maxZ && z + 15 >= minZ;
+        }
+    }
+
     private final SkyWarsPlugin plugin;
 
     public ChestDetectionService(SkyWarsPlugin plugin) {
@@ -55,48 +83,87 @@ public class ChestDetectionService {
     }
 
     /**
-     * Detects chests in the arena world and adds them to the arena without
-     * removing manually added chests. The callback runs on the main thread and
-     * receives the number of newly added chests, or {@code -1} when the world
-     * could not be resolved.
+     * Syncs the arena's chest list with the chests that exist in its world: new
+     * chests are added and entries whose chest is gone are removed. The callback
+     * runs on the main thread and receives {@code null} when the world could not
+     * be resolved. Must be called from the main thread.
      */
-    public void detect(Arena arena, IntConsumer callback) {
-        if (arena == null) {
-            complete(callback, -1);
+    public void detect(Arena arena, Consumer<Result> callback) {
+        World world = arena == null ? null : resolveWorld(arena);
+        if (world == null) {
+            callback.accept(null);
             return;
         }
-        World world = resolveWorld(arena);
-        if (world == null) {
-            complete(callback, -1);
+        Bounds bounds = scanBounds(arena, world);
+        if (bounds == null) {
+            plugin.getLogger().info("Skipped chest detection for arena '" + arena.getName() + "': world '"
+                    + world.getName() + "' is not a dedicated arena world and the arena has no spawn yet.");
+            callback.accept(new Result(0, 0));
             return;
         }
 
         Map<Long, Location> found = new HashMap<>();
         Set<Long> loadedChunks = new HashSet<>();
-        collectLoadedChests(world, found, loadedChunks);
+        collectLoadedChests(world, bounds, found, loadedChunks);
 
         File regionDirectory = new File(world.getWorldFolder(), "region");
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
-            scanRegionDirectory(world, regionDirectory, found, loadedChunks);
-            Bukkit.getScheduler().runTask(plugin, () -> {
-                int before = arena.getChests().size();
-                for (Location location : found.values()) {
-                    arena.addChest(location);
-                }
-                int added = arena.getChests().size() - before;
-                plugin.getLogger().info("Detected " + added + " new chest(s) in arena world '" + world.getName()
-                        + "' (arena '" + arena.getName() + "', " + arena.getChests().size() + " total).");
-                callback.accept(added);
-            });
+            boolean complete = scanRegionDirectory(world, regionDirectory, bounds, found, loadedChunks);
+            Bukkit.getScheduler().runTask(plugin, () -> callback.accept(apply(arena, world, bounds, found, complete)));
         });
     }
 
-    private void complete(IntConsumer callback, int result) {
-        if (Bukkit.isPrimaryThread()) {
-            callback.accept(result);
-        } else {
-            Bukkit.getScheduler().runTask(plugin, () -> callback.accept(result));
+    private Result apply(Arena arena, World world, Bounds bounds, Map<Long, Location> found, boolean complete) {
+        if (Bukkit.getWorld(world.getName()) != world) {
+            // The world was unloaded or replaced (preset reset) while it was scanned.
+            return new Result(0, 0);
         }
+        int size = arena.getChests().size();
+        if (complete) {
+            // Only a scan without unreadable chunks proves that a chest is really gone.
+            arena.getChests().removeIf(chest -> world.equals(chest.getWorld())
+                    && bounds.contains(chest.getBlockX(), chest.getBlockZ())
+                    && !found.containsKey(blockKey(chest.getBlockX(), chest.getBlockY(), chest.getBlockZ())));
+        }
+        int removed = size - arena.getChests().size();
+        size = arena.getChests().size();
+        for (Location location : found.values()) {
+            arena.addChest(location);
+        }
+        int added = arena.getChests().size() - size;
+        plugin.getLogger().info("Chest detection for arena '" + arena.getName() + "' (world '" + world.getName()
+                + "'): " + added + " added, " + removed + " removed, " + arena.getChests().size() + " total.");
+        return new Result(added, removed);
+    }
+
+    /**
+     * The block area to scan, or {@code null} when there is nothing safe to scan:
+     * a shared world must never be scanned completely, otherwise chests that do
+     * not belong to the arena would be filled with loot.
+     */
+    private Bounds scanBounds(Arena arena, World world) {
+        if (plugin.getArenaWorldService().isManagedWorld(world)) {
+            return new Bounds(Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE);
+        }
+        List<Location> points = new ArrayList<>();
+        points.add(arena.getWaitingSpawn());
+        points.add(arena.getSpectatorSpawn());
+        arena.getTeamSpawns().values().forEach(points::addAll);
+        points.removeIf(point -> point == null || !world.equals(point.getWorld()));
+        if (points.isEmpty()) {
+            return null;
+        }
+        int minX = Integer.MAX_VALUE;
+        int minZ = Integer.MAX_VALUE;
+        int maxX = Integer.MIN_VALUE;
+        int maxZ = Integer.MIN_VALUE;
+        for (Location point : points) {
+            minX = Math.min(minX, point.getBlockX());
+            minZ = Math.min(minZ, point.getBlockZ());
+            maxX = Math.max(maxX, point.getBlockX());
+            maxZ = Math.max(maxZ, point.getBlockZ());
+        }
+        return new Bounds(minX - SCAN_MARGIN, minZ - SCAN_MARGIN, maxX + SCAN_MARGIN, maxZ + SCAN_MARGIN);
     }
 
     private World resolveWorld(Arena arena) {
@@ -110,12 +177,16 @@ public class ChestDetectionService {
         return plugin.getArenaWorldService().ensureWorld(arena);
     }
 
-    private void collectLoadedChests(World world, Map<Long, Location> found, Set<Long> loadedChunks) {
+    private void collectLoadedChests(World world, Bounds bounds, Map<Long, Location> found, Set<Long> loadedChunks) {
         for (Chunk chunk : world.getLoadedChunks()) {
             loadedChunks.add(chunkKey(chunk.getX(), chunk.getZ()));
+            if (!bounds.intersectsChunk(chunk.getX(), chunk.getZ())) {
+                continue;
+            }
             for (BlockState state : chunk.getTileEntities()) {
                 Material type = state.getType();
-                if (type == Material.CHEST || type == Material.TRAPPED_CHEST) {
+                if ((type == Material.CHEST || type == Material.TRAPPED_CHEST)
+                        && bounds.contains(state.getX(), state.getZ())) {
                     Location location = state.getLocation();
                     found.put(blockKey(location.getBlockX(), location.getBlockY(), location.getBlockZ()), location);
                 }
@@ -123,16 +194,19 @@ public class ChestDetectionService {
         }
     }
 
-    private void scanRegionDirectory(World world, File directory, Map<Long, Location> found, Set<Long> skipChunks) {
+    /** Returns whether every chunk inside the bounds could be read. */
+    private boolean scanRegionDirectory(World world, File directory, Bounds bounds, Map<Long, Location> found,
+                                        Set<Long> skipChunks) {
         File[] files = directory.listFiles((dir, name) -> name.startsWith("r.") && name.endsWith(".mca"));
         if (files == null) {
             plugin.getLogger().warning("Region directory '" + directory.getAbsolutePath()
                     + "' for world '" + world.getName() + "' does not exist.");
-            return;
+            return false;
         }
         int[] compressionCounts = new int[256];
         int parsedChunks = 0;
         int failedChunks = 0;
+        boolean complete = true;
         for (File file : files) {
             int[] region = parseRegionCoordinates(file.getName());
             if (region == null) {
@@ -154,7 +228,7 @@ public class ChestDetectionService {
                     }
                     int chunkX = region[0] * CHUNKS_PER_REGION + (index % CHUNKS_PER_REGION);
                     int chunkZ = region[1] * CHUNKS_PER_REGION + (index / CHUNKS_PER_REGION);
-                    if (skipChunks.contains(chunkKey(chunkX, chunkZ))) {
+                    if (skipChunks.contains(chunkKey(chunkX, chunkZ)) || !bounds.intersectsChunk(chunkX, chunkZ)) {
                         continue;
                     }
                     byte[] chunkData;
@@ -165,16 +239,18 @@ public class ChestDetectionService {
                         continue;
                     }
                     if (chunkData == null) {
+                        complete = false;
                         continue;
                     }
                     try {
-                        parseChunkNbt(chunkData, world, found);
+                        parseChunkNbt(chunkData, world, bounds, found);
                         parsedChunks++;
                     } catch (IOException | RuntimeException exception) {
                         failedChunks++;
                     }
                 }
             } catch (IOException exception) {
+                complete = false;
                 plugin.getLogger().warning("Could not read region file '" + file.getName()
                         + "' for world '" + world.getName() + "': " + exception.getMessage());
             }
@@ -189,6 +265,7 @@ public class ChestDetectionService {
                         + world.getName() + "'.");
             }
         }
+        return complete && failedChunks == 0;
     }
 
     private byte[] readChunkData(RandomAccessFile raf, int offset, int sectors, int[] compressionCounts) throws IOException {
@@ -359,17 +436,18 @@ public class ChestDetectionService {
         return summary.length() == 0 ? "none" : summary.toString();
     }
 
-    private void parseChunkNbt(byte[] data, World world, Map<Long, Location> found) throws IOException {
+    private void parseChunkNbt(byte[] data, World world, Bounds bounds, Map<Long, Location> found) throws IOException {
         DataInputStream in = new DataInputStream(new ByteArrayInputStream(data));
         int rootType = in.readUnsignedByte();
         if (rootType != TAG_COMPOUND) {
             return;
         }
         readNbtString(in);
-        readCompound(in, world, found, true);
+        readCompound(in, world, bounds, found, true);
     }
 
-    private void readCompound(DataInputStream in, World world, Map<Long, Location> found, boolean root) throws IOException {
+    private void readCompound(DataInputStream in, World world, Bounds bounds, Map<Long, Location> found, boolean root)
+            throws IOException {
         while (true) {
             int type = in.readUnsignedByte();
             if (type == TAG_END) {
@@ -377,14 +455,15 @@ public class ChestDetectionService {
             }
             String name = readNbtString(in);
             if (root && type == TAG_LIST && "block_entities".equals(name)) {
-                readBlockEntities(in, world, found);
+                readBlockEntities(in, world, bounds, found);
             } else {
                 skipTag(in, type);
             }
         }
     }
 
-    private void readBlockEntities(DataInputStream in, World world, Map<Long, Location> found) throws IOException {
+    private void readBlockEntities(DataInputStream in, World world, Bounds bounds, Map<Long, Location> found)
+            throws IOException {
         int elementType = in.readUnsignedByte();
         int length = in.readInt();
         if (length < 0) {
@@ -392,14 +471,15 @@ public class ChestDetectionService {
         }
         for (int i = 0; i < length; i++) {
             if (elementType == TAG_COMPOUND) {
-                readBlockEntity(in, world, found);
+                readBlockEntity(in, world, bounds, found);
             } else {
                 skipTag(in, elementType);
             }
         }
     }
 
-    private void readBlockEntity(DataInputStream in, World world, Map<Long, Location> found) throws IOException {
+    private void readBlockEntity(DataInputStream in, World world, Bounds bounds, Map<Long, Location> found)
+            throws IOException {
         String id = null;
         Integer x = null;
         Integer y = null;
@@ -442,7 +522,7 @@ public class ChestDetectionService {
                 default -> skipTag(in, type);
             }
         }
-        if (isChestId(id) && x != null && y != null && z != null) {
+        if (isChestId(id) && x != null && y != null && z != null && bounds.contains(x, z)) {
             found.put(blockKey(x, y, z), new Location(world, x, y, z));
         }
     }
